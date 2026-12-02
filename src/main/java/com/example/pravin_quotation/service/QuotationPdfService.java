@@ -765,6 +765,16 @@ public class QuotationPdfService {
             }
         }
 
+        // --- COLLECT CATEGORY OCCURRENCE COUNTS ACROSS THE ENTIRE QUOTATION ---
+        java.util.Map<String, Integer> categoryTotalCounts = new java.util.HashMap<>();
+        for (java.util.Map<String, List<PdfItemData>> floorCategories : itemsByFloorAndCategory.values()) {
+            for (String catKey : floorCategories.keySet()) {
+                String normalizedKey = catKey.trim().toUpperCase(Locale.ROOT);
+                categoryTotalCounts.merge(normalizedKey, 1, Integer::sum);
+            }
+        }
+        java.util.Map<String, Integer> categorySequenceTracker = new java.util.HashMap<>();
+
         // --- RENDER TABLE ROWS: FLOOR -> CATEGORY -> WORK TYPE -> MATERIALS ---
         int serialNumber = 1;
         BigDecimal totalOriginalPrice = BigDecimal.ZERO;
@@ -784,6 +794,12 @@ public class QuotationPdfService {
 
             for (java.util.Map.Entry<String, List<PdfItemData>> catEntry : floorEntry.getValue().entrySet()) {
                 String catName = catEntry.getKey();
+                String normalizedCatKey = catName.trim().toUpperCase(Locale.ROOT);
+                String displayCatName = catName;
+                if (categoryTotalCounts.getOrDefault(normalizedCatKey, 1) > 1) {
+                    int seqNum = categorySequenceTracker.merge(normalizedCatKey, 1, Integer::sum);
+                    displayCatName = catName.trim() + " " + seqNum;
+                }
                 boolean isCategoryStart = true;
                 int lastCategoryHeadingPage = -1;
 
@@ -814,7 +830,7 @@ public class QuotationPdfService {
 
                     boolean addedCategoryHeadingInThisSection = false;
                     if (isCategoryStart) {
-                        addCategoryHeadingRow(sectionTable, catName);
+                        addCategoryHeadingRow(sectionTable, displayCatName);
                         addedCategoryHeadingInThisSection = true;
                         isCategoryStart = false;
                     }
@@ -862,7 +878,7 @@ public class QuotationPdfService {
                     // repeat the Category heading at the top of the new page to keep category association clear.
                     if (!addedCategoryHeadingInThisSection && currentPage > lastCategoryHeadingPage) {
                         PdfPTable contCatTable = createSectionTable(numColumns, columnWidths);
-                        addCategoryHeadingRow(contCatTable, catName);
+                        addCategoryHeadingRow(contCatTable, displayCatName);
                         document.add(contCatTable);
                         lastCategoryHeadingPage = writer.getPageNumber();
                     }
