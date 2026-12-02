@@ -1404,4 +1404,243 @@ public class QuotationPdfAmountSummaryTest {
         adminReader.close();
         empReader.close();
     }
+
+    @Test
+    @DisplayName("Repeated work categories are numbered sequentially across floors and pages while single occurrences stay unnumbered")
+    void testSequentialCategoryNumberingAcrossFloorsAndPagesAndParity() throws Exception {
+        WorkCategory bedroomCat = workCategoryRepository.findByNameIgnoreCase("BEDROOM")
+                .orElseGet(() -> {
+                    WorkCategory c = new WorkCategory();
+                    c.setName("BEDROOM");
+                    c.setActive(true);
+                    return workCategoryRepository.save(c);
+                });
+
+        WorkCategory kitchenCat = workCategoryRepository.findByNameIgnoreCase("MODULAR KITCHEN")
+                .orElseGet(() -> {
+                    WorkCategory c = new WorkCategory();
+                    c.setName("MODULAR KITCHEN");
+                    c.setActive(true);
+                    return workCategoryRepository.save(c);
+                });
+
+        WorkCategory ceilingCat = workCategoryRepository.findByNameIgnoreCase("FALSE CEILING")
+                .orElseGet(() -> {
+                    WorkCategory c = new WorkCategory();
+                    c.setName("FALSE CEILING");
+                    c.setActive(true);
+                    return workCategoryRepository.save(c);
+                });
+
+        WorkCategory foyerCat = workCategoryRepository.findByNameIgnoreCase("FOYER")
+                .orElseGet(() -> {
+                    WorkCategory c = new WorkCategory();
+                    c.setName("FOYER");
+                    c.setActive(true);
+                    return workCategoryRepository.save(c);
+                });
+
+        Division wardrobeDiv = new Division();
+        wardrobeDiv.setName("Sliding Wardrobe");
+        wardrobeDiv.setWorkCategory(bedroomCat);
+        wardrobeDiv.setActive(true);
+        wardrobeDiv = divisionRepository.save(wardrobeDiv);
+
+        Division studyDiv = new Division();
+        studyDiv.setName("Study Table");
+        studyDiv.setWorkCategory(bedroomCat);
+        studyDiv.setActive(true);
+        studyDiv = divisionRepository.save(studyDiv);
+
+        Division kitchenDiv = new Division();
+        kitchenDiv.setName("Base Cabinet");
+        kitchenDiv.setWorkCategory(kitchenCat);
+        kitchenDiv.setActive(true);
+        kitchenDiv = divisionRepository.save(kitchenDiv);
+
+        Division ceilingDiv = new Division();
+        ceilingDiv.setName("Gypsum Ceiling");
+        ceilingDiv.setWorkCategory(ceilingCat);
+        ceilingDiv.setActive(true);
+        ceilingDiv = divisionRepository.save(ceilingDiv);
+
+        Division foyerDiv = new Division();
+        foyerDiv.setName("Shoe Rack");
+        foyerDiv.setWorkCategory(foyerCat);
+        foyerDiv.setActive(true);
+        foyerDiv = divisionRepository.save(foyerDiv);
+
+        Quotation q = new Quotation();
+        q.setQuotationNumber("QT-CAT-NUM-" + System.nanoTime());
+        q.setCustomer(customer);
+        q.setBranch(branch);
+        q.setEmployee(adminUser);
+        q.setPricingMode(PricingMode.PREMIUM);
+        q.setQuotationDate(LocalDate.now());
+        q.setStatus(QuotationStatus.PENDING);
+        q.setSubtotal(new BigDecimal("100000.00"));
+        q.setTotalAmount(new BigDecimal("100000.00"));
+        q.setGrandTotal(new BigDecimal("100000.00"));
+        q = quotationRepository.save(q);
+
+        // Ground Floor: Bedroom (2 work types & 3 materials -> counts as 1 section: Bedroom 1), Modular Kitchen 1, Foyer (single)
+        QuotationRoom groundRoom = new QuotationRoom();
+        groundRoom.setQuotation(q);
+        groundRoom.setFloor("Ground Floor");
+        groundRoom.setRoom("Room 1");
+        groundRoom.setActive(true);
+        groundRoom = quotationRoomRepository.save(groundRoom);
+
+        for (int i = 1; i <= 2; i++) {
+            QuotationItem bedItem = new QuotationItem();
+            bedItem.setQuotationRoom(groundRoom);
+            bedItem.setWorkCategory(bedroomCat);
+            bedItem.setDivision(wardrobeDiv);
+            bedItem.setMaterial(material);
+            bedItem.setMaterialOption(option);
+            bedItem.setAmount(new BigDecimal("10000.00"));
+            bedItem.setOfferPrice(new BigDecimal("10000.00"));
+            bedItem.setActive(true);
+            quotationItemRepository.save(bedItem);
+        }
+        QuotationItem bedStudyItem = new QuotationItem();
+        bedStudyItem.setQuotationRoom(groundRoom);
+        bedStudyItem.setWorkCategory(bedroomCat);
+        bedStudyItem.setDivision(studyDiv);
+        bedStudyItem.setMaterial(material);
+        bedStudyItem.setMaterialOption(option);
+        bedStudyItem.setAmount(new BigDecimal("10000.00"));
+        bedStudyItem.setOfferPrice(new BigDecimal("10000.00"));
+        bedStudyItem.setActive(true);
+        quotationItemRepository.save(bedStudyItem);
+
+        QuotationItem kit1 = new QuotationItem();
+        kit1.setQuotationRoom(groundRoom);
+        kit1.setWorkCategory(kitchenCat);
+        kit1.setDivision(kitchenDiv);
+        kit1.setMaterial(material);
+        kit1.setMaterialOption(option);
+        kit1.setAmount(new BigDecimal("15000.00"));
+        kit1.setOfferPrice(new BigDecimal("15000.00"));
+        kit1.setActive(true);
+        quotationItemRepository.save(kit1);
+
+        QuotationItem foyerItem = new QuotationItem();
+        foyerItem.setQuotationRoom(groundRoom);
+        foyerItem.setWorkCategory(foyerCat);
+        foyerItem.setDivision(foyerDiv);
+        foyerItem.setMaterial(material);
+        foyerItem.setMaterialOption(option);
+        foyerItem.setAmount(new BigDecimal("8000.00"));
+        foyerItem.setOfferPrice(new BigDecimal("8000.00"));
+        foyerItem.setActive(true);
+        quotationItemRepository.save(foyerItem);
+
+        // 1st Floor: Bedroom 2, False Ceiling (single)
+        QuotationRoom firstRoom = new QuotationRoom();
+        firstRoom.setQuotation(q);
+        firstRoom.setFloor("1st Floor");
+        firstRoom.setRoom("Room 2");
+        firstRoom.setActive(true);
+        firstRoom = quotationRoomRepository.save(firstRoom);
+
+        QuotationItem bed2 = new QuotationItem();
+        bed2.setQuotationRoom(firstRoom);
+        bed2.setWorkCategory(bedroomCat);
+        bed2.setDivision(wardrobeDiv);
+        bed2.setMaterial(material);
+        bed2.setMaterialOption(option);
+        bed2.setAmount(new BigDecimal("12000.00"));
+        bed2.setOfferPrice(new BigDecimal("12000.00"));
+        bed2.setActive(true);
+        quotationItemRepository.save(bed2);
+
+        QuotationItem ceilItem = new QuotationItem();
+        ceilItem.setQuotationRoom(firstRoom);
+        ceilItem.setWorkCategory(ceilingCat);
+        ceilItem.setDivision(ceilingDiv);
+        ceilItem.setMaterial(material);
+        ceilItem.setMaterialOption(option);
+        ceilItem.setAmount(new BigDecimal("9000.00"));
+        ceilItem.setOfferPrice(new BigDecimal("9000.00"));
+        ceilItem.setActive(true);
+        quotationItemRepository.save(ceilItem);
+
+        // 2nd Floor: Bedroom 3, Modular Kitchen 2
+        QuotationRoom secondRoom = new QuotationRoom();
+        secondRoom.setQuotation(q);
+        secondRoom.setFloor("2nd Floor");
+        secondRoom.setRoom("Room 3");
+        secondRoom.setActive(true);
+        secondRoom = quotationRoomRepository.save(secondRoom);
+
+        QuotationItem bed3 = new QuotationItem();
+        bed3.setQuotationRoom(secondRoom);
+        bed3.setWorkCategory(bedroomCat);
+        bed3.setDivision(wardrobeDiv);
+        bed3.setMaterial(material);
+        bed3.setMaterialOption(option);
+        bed3.setAmount(new BigDecimal("14000.00"));
+        bed3.setOfferPrice(new BigDecimal("14000.00"));
+        bed3.setActive(true);
+        quotationItemRepository.save(bed3);
+
+        QuotationItem kit2 = new QuotationItem();
+        kit2.setQuotationRoom(secondRoom);
+        kit2.setWorkCategory(kitchenCat);
+        kit2.setDivision(kitchenDiv);
+        kit2.setMaterial(material);
+        kit2.setMaterialOption(option);
+        kit2.setAmount(new BigDecimal("22000.00"));
+        kit2.setOfferPrice(new BigDecimal("22000.00"));
+        kit2.setActive(true);
+        quotationItemRepository.save(kit2);
+
+        // Generate Admin PDF
+        byte[] adminPdfBytes = quotationPdfService.generateQuotationPdf(q.getId());
+        assertNotNull(adminPdfBytes);
+        PdfReader adminReader = new PdfReader(adminPdfBytes);
+        int adminPages = adminReader.getNumberOfPages();
+        StringBuilder adminAllText = new StringBuilder();
+        for (int p = 2; p <= adminPages - 6; p++) {
+            adminAllText.append(extractPageText(adminPdfBytes, p)).append("\n");
+        }
+        String adminSummaryText = adminAllText.toString();
+
+        assertTrue(adminSummaryText.contains("Bedroom 1"), "Must contain Bedroom 1");
+        assertTrue(adminSummaryText.contains("Bedroom 2"), "Must contain Bedroom 2");
+        assertTrue(adminSummaryText.contains("Bedroom 3"), "Must contain Bedroom 3");
+        assertFalse(adminSummaryText.contains("Bedroom 4"), "Must not count individual materials/work types as Bedroom 4");
+
+        assertTrue(adminSummaryText.contains("Modular Kitchen 1"), "Must contain Modular Kitchen 1");
+        assertTrue(adminSummaryText.contains("Modular Kitchen 2"), "Must contain Modular Kitchen 2");
+        assertFalse(adminSummaryText.contains("Modular Kitchen 3"), "Must not contain Modular Kitchen 3");
+
+        assertTrue(adminSummaryText.contains("False Ceiling"), "Must contain unnumbered False Ceiling");
+        assertFalse(adminSummaryText.contains("False Ceiling 1"), "Single False Ceiling must not be numbered");
+
+        assertTrue(adminSummaryText.contains("Foyer"), "Must contain unnumbered Foyer");
+        assertFalse(adminSummaryText.contains("Foyer 1"), "Single Foyer must not be numbered");
+
+        // Employee parity
+        q.setEmployee(employeeUser);
+        q = quotationRepository.save(q);
+        byte[] empPdfBytes = quotationPdfService.generateQuotationPdf(q.getId());
+        assertNotNull(empPdfBytes);
+        PdfReader empReader = new PdfReader(empPdfBytes);
+        assertEquals(adminPages, empReader.getNumberOfPages(), "Admin and Employee PDFs must have identical page count");
+
+        StringBuilder empAllText = new StringBuilder();
+        for (int p = 2; p <= empReader.getNumberOfPages() - 6; p++) {
+            empAllText.append(extractPageText(empPdfBytes, p)).append("\n");
+        }
+        String empSummaryText = empAllText.toString();
+        assertTrue(empSummaryText.contains("Bedroom 1") && empSummaryText.contains("Bedroom 2") && empSummaryText.contains("Bedroom 3"));
+        assertTrue(empSummaryText.contains("Modular Kitchen 1") && empSummaryText.contains("Modular Kitchen 2"));
+        assertTrue(empSummaryText.contains("False Ceiling") && !empSummaryText.contains("False Ceiling 1"));
+        assertTrue(empSummaryText.contains("Foyer") && !empSummaryText.contains("Foyer 1"));
+
+        adminReader.close();
+        empReader.close();
+    }
 }

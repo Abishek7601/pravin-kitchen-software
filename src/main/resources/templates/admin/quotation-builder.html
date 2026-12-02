@@ -229,7 +229,7 @@
                                         <label for="roomNumber">ROOM NO.</label>
                                         <select id="roomNumber">
                                             <option value="">Select room</option>
-                                            <option selected>1</option>
+                                            <option selected>Room 1</option>
                                             <option>Room 2</option>
                                             <option>Room 3</option>
                                             <option>Room 4</option>
@@ -1248,6 +1248,33 @@
 
         const money = value => '₹ ' + formatIndianNumber(value, 2);
         const esc = value => String(value ?? '').replace(/[&<>'"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&quot;' }[c]));
+        const formatRoomLabel = rawRoom => {
+            const trimmed = String(rawRoom ?? '').trim().replace(/\s+/g, ' ');
+            if (!trimmed) return 'Room 1';
+            if (/\broom\b/i.test(trimmed)) return trimmed;
+            return `Room ${trimmed}`;
+        };
+        const formatFloorHeading = floor => {
+            const floorLabel = String(floor ?? '').trim() || 'Ground Floor';
+            return floorLabel.toUpperCase();
+        };
+        const setRoomSelectValue = val => {
+            const sel = $('roomNumber');
+            if (!sel) return;
+            const v = String(val ?? '').trim();
+            if (!v) {
+                sel.value = '';
+                return;
+            }
+            const hasOption = Array.from(sel.options).some(opt => opt.value === v);
+            if (!hasOption) {
+                const opt = document.createElement('option');
+                opt.value = v;
+                opt.textContent = formatRoomLabel(v);
+                sel.appendChild(opt);
+            }
+            sel.value = v;
+        };
         const currentRoomKey = () => `${$('floor').value}||${$('roomNumber').value}`;
         const currentRoom = () => state.rooms.find(r => r.key === currentRoomKey());
 
@@ -1394,7 +1421,7 @@
                     return s + (meas * Number(item.rate || 0));
                 }, 0), 0);
                 html += `<button type="button" class="btn btn-sm ${isActive ? 'btn-primary' : 'btn-outline-secondary'}" data-floor="${esc(r.floor)}" data-room="${esc(r.room)}" style="padding: 4px 10px; font-size: 12px; border-radius: 16px;">
-            ${esc(r.floor)} - Room ${esc(r.room)} (${money(roomTotal)})
+            ${esc(r.floor)} - ${esc(formatRoomLabel(r.room))} (${money(roomTotal)})
           </button>`;
             });
             html += `<button type="button" id="pillAddRoomBtn" class="btn btn-sm btn-outline-success" style="padding: 4px 10px; font-size: 12px; border-radius: 16px; font-weight: 600;">
@@ -1405,9 +1432,9 @@
             container.querySelectorAll('button[data-floor]').forEach(btn => {
                 btn.addEventListener('click', () => {
                     $('floor').value = btn.dataset.floor;
-                    $('roomNumber').value = btn.dataset.room;
+                    setRoomSelectValue(btn.dataset.room);
                     renderRoomPills();
-                    showRoomNotice(`Switched to ${btn.dataset.floor} / Room ${btn.dataset.room}. You can add more items below.`);
+                    showRoomNotice(`Switched to ${btn.dataset.floor} / ${formatRoomLabel(btn.dataset.room)}. You can add more items below.`);
                     triggerAutoSave(true);
                 });
             });
@@ -1427,14 +1454,20 @@
         function triggerAddAnotherRoom() {
             // Find the next unused room number for current or ground floor
             const currentFloor = $('floor').value || 'Ground Floor';
-            const usedNumbers = state.rooms.filter(r => r.floor === currentFloor).map(r => Number(r.room));
+            const usedNumbers = state.rooms
+                .filter(r => r.floor === currentFloor)
+                .map(r => {
+                    const match = String(r.room || '').trim().match(/^(?:room\s*)?(\d+)$/i);
+                    return match ? Number(match[1]) : NaN;
+                })
+                .filter(n => !isNaN(n));
             let nextNum = 1;
-            while (usedNumbers.includes(nextNum) && nextNum <= 10) {
+            while (usedNumbers.includes(nextNum) && nextNum <= 250) {
                 nextNum++;
             }
             $('floor').value = currentFloor;
-            if (nextNum <= 10) {
-                $('roomNumber').value = String(nextNum);
+            if (nextNum <= 250) {
+                setRoomSelectValue(`Room ${nextNum}`);
             } else {
                 $('roomNumber').value = '';
             }
@@ -1442,7 +1475,7 @@
             if ($('divisionSection')) hide('divisionSection');
             state.draft = null;
             renderRoomPills();
-            showRoomNotice(`Ready to configure another room (${currentFloor} - Room ${$('roomNumber').value || '?'}). Select items below.`);
+            showRoomNotice(`Ready to configure another room (${currentFloor} - ${$('roomNumber').value ? formatRoomLabel($('roomNumber').value) : '?'}). Select items below.`);
             $('roomSetupSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
             triggerAutoSave(true);
         }
@@ -1463,7 +1496,7 @@
             if (!categoryId) return;
             if (!$('floor').value || !$('roomNumber').value) {
                 $('floor').value = 'Ground Floor';
-                $('roomNumber').value = '1';
+                setRoomSelectValue('Room 1');
             }
             ensureRoom();
 
@@ -2221,7 +2254,7 @@
 
                     renderRoomPills();
                     renderQuoteSummary();
-                    showRoomNotice(`Added ${material.name} to ${room.floor} - Room ${room.room}. Total items in room: ${room.items.length}`);
+                    showRoomNotice(`Added ${material.name} to ${room.floor} - ${formatRoomLabel(room.room)}. Total items in room: ${room.items.length}`);
                     triggerAutoSave(true);
                 });
             }
@@ -2246,7 +2279,7 @@
                 notes: $('quoteNotes') ? $('quoteNotes').value : (state.notes || ''),
                 customerRequirements: state.customerRequirements || '',
                 floor: $('floor') ? $('floor').value : 'Ground Floor',
-                roomNumber: $('roomNumber') ? $('roomNumber').value : 'Kitchen',
+                roomNumber: $('roomNumber') ? $('roomNumber').value : 'Room 1',
                 workDescription: $('workDescription') ? $('workDescription').value : '',
                 discountPercentage: $('discountPercentage') ? $('discountPercentage').value : '',
                 discountAmount: $('discountAmount') ? $('discountAmount').value : '',
@@ -2396,7 +2429,7 @@
 
             // Restore floor, room, and work description
             if ($('floor') && draft.floor) $('floor').value = draft.floor;
-            if ($('roomNumber') && draft.roomNumber) $('roomNumber').value = draft.roomNumber;
+            if ($('roomNumber') && draft.roomNumber) setRoomSelectValue(draft.roomNumber);
             if ($('workDescription') && draft.workDescription) $('workDescription').value = draft.workDescription;
 
             // Restore financials
@@ -2761,7 +2794,7 @@
             if ($('materialFormulaBadge')) $('materialFormulaBadge').style.display = 'none';
             renderRoomPills();
             renderQuoteSummary();
-            showRoomNotice(`Added item to ${room.floor} - Room ${room.room}. Total items in room: ${room.items.length}`);
+            showRoomNotice(`Added item to ${room.floor} - ${formatRoomLabel(room.room)}. Total items in room: ${room.items.length}`);
             triggerAutoSave(true);
         }
 
@@ -2806,15 +2839,29 @@
             };
             let html = '';
 
+            // Count distinct category sections across all rooms/floors so repeated categories are numbered sequentially
+            const categoryTotalCounts = {};
             roomsWithItems.forEach((room) => {
-                // Room Group Header
-                const floorRoomLabel = `${room.floor || 'Ground Floor'} (ROOM ${room.room || '1'})`.toUpperCase();
-                html += `<tr class="group-floor-row"><td colspan="${totalCols}"><div class="group-floor-header">&#127963;&#65039; ${esc(floorRoomLabel)}</div></td></tr>`;
+                const seenInRoom = new Set();
+                (room.items || []).forEach((item) => {
+                    const normCat = (String(item.categoryName || 'GENERAL').trim() || 'GENERAL').toUpperCase();
+                    if (!seenInRoom.has(normCat)) {
+                        seenInRoom.add(normCat);
+                        categoryTotalCounts[normCat] = (categoryTotalCounts[normCat] || 0) + 1;
+                    }
+                });
+            });
+            const categorySequenceTracker = {};
+
+            roomsWithItems.forEach((room) => {
+                // Floor Group Header (floor name only, preserving room-specific data underneath)
+                const floorLabel = formatFloorHeading(room.floor);
+                html += `<tr class="group-floor-row"><td colspan="${totalCols}"><div class="group-floor-header">&#127963;&#65039; ${esc(floorLabel)}</div></td></tr>`;
 
                 // Group by category
                 const itemsByCategory = {};
                 room.items.forEach((item, itemIdx) => {
-                    const catKey = item.categoryName || 'GENERAL';
+                    const catKey = (String(item.categoryName || 'GENERAL').trim() || 'GENERAL').toUpperCase();
                     if (!itemsByCategory[catKey]) itemsByCategory[catKey] = [];
                     itemsByCategory[catKey].push({ item, itemIdx });
                 });
@@ -2823,7 +2870,13 @@
                 let roomOfferTotal = 0;
 
                 Object.keys(itemsByCategory).forEach(catName => {
-                    html += `<tr class="group-category-row"><td colspan="${totalCols}"><div class="group-category-header">&#127970; ${esc(catName.toUpperCase())}</div></td></tr>`;
+                    const normCat = catName.trim().toUpperCase();
+                    let displayCatLabel = normCat;
+                    if ((categoryTotalCounts[normCat] || 0) > 1) {
+                        categorySequenceTracker[normCat] = (categorySequenceTracker[normCat] || 0) + 1;
+                        displayCatLabel = `${normCat} ${categorySequenceTracker[normCat]}`;
+                    }
+                    html += `<tr class="group-category-row"><td colspan="${totalCols}"><div class="group-category-header">&#127970; ${esc(displayCatLabel)}</div></td></tr>`;
 
                     itemsByCategory[catName].forEach(({ item, itemIdx }) => {
                         const mType = (item.measurementType || (item.unit === 'Quantity' ? 'QUANTITY' : (item.unit === 'Files' ? 'FILES' : (item.unit === 'Roll' ? 'ROLL' : 'SQFT')))).toUpperCase();
@@ -3862,29 +3915,29 @@
                 triggerAutoSave(true);
             });
         }
-  if ($('gstPercentage')) {
-      const gstInput = $('gstPercentage');
-      function clearGstIfZero() {
-          const val = gstInput.value.trim();
-          if (val === '0' || (val !== '' && !isNaN(Number(val)) && Number(val) === 0)) {
-              gstInput.value = '';
-          }
-      }
-      gstInput.addEventListener('focus', clearGstIfZero);
-      gstInput.addEventListener('click', clearGstIfZero);
-      gstInput.addEventListener('blur', function() {
-          let raw = this.value.trim();
-          if (raw === '') {
-              this.value = '0';
-          } else {
-              let v = parseFloat(raw);
-              if (isNaN(v) || v < 0) this.value = '0';
-              else if (v > 100) this.value = '100';
-          }
-          recalculateFinancials();
-          triggerAutoSave(true);
-      });
-  }
+        if ($('gstPercentage')) {
+            const gstInput = $('gstPercentage');
+            function clearGstIfZero() {
+                const val = gstInput.value.trim();
+                if (val === '0' || (val !== '' && !isNaN(Number(val)) && Number(val) === 0)) {
+                    gstInput.value = '';
+                }
+            }
+            gstInput.addEventListener('focus', clearGstIfZero);
+            gstInput.addEventListener('click', clearGstIfZero);
+            gstInput.addEventListener('blur', function () {
+                let raw = this.value.trim();
+                if (raw === '') {
+                    this.value = '0';
+                } else {
+                    let v = parseFloat(raw);
+                    if (isNaN(v) || v < 0) this.value = '0';
+                    else if (v > 100) this.value = '100';
+                }
+                recalculateFinancials();
+                triggerAutoSave(true);
+            });
+        }
 
         // --- Auto-clear 0 on focus/click and restore 0 on blur for measurement inputs ---
         function isMeasurementInputField(el) {
@@ -4309,7 +4362,7 @@
                 const targetFloor = data.lastActiveFloor || (state.rooms && state.rooms.length > 0 ? state.rooms[0].floor : 'Ground Floor');
                 const targetRoom = data.lastActiveRoom || (state.rooms && state.rooms.length > 0 ? state.rooms[0].room : 'Room 1');
                 if ($('floor')) $('floor').value = targetFloor;
-                if ($('roomNumber')) $('roomNumber').value = targetRoom;
+                if ($('roomNumber')) setRoomSelectValue(targetRoom);
 
                 renderRoomPills();
                 renderQuoteSummary();
