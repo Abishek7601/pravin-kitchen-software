@@ -1001,8 +1001,8 @@
                                             </td>
                                             <td class="cell-material">
                                                 <div class="material-name"
-                                                    th:text="${(item.material != null ? item.material.name : 'N/A') + (item.effectivePricingMode != null ? ' (' + (item.effectivePricingMode == T(com.example.pravin_quotation.model.PricingMode).PREMIUM ? 'Premium' : (item.effectivePricingMode == T(com.example.pravin_quotation.model.PricingMode).ECONOMY ? 'Economy' : 'Middle')) + ')' : '')}">
-                                                    Marine Ply (Middle)</div>
+                                                    th:text="${item.material != null ? @materialFormatter.formatDisplayMaterialName(item.material.name) : 'N/A'}">
+                                                    Marine Ply</div>
                                                 <div class="material-option-text"
                                                     th:if="${item.materialOption != null and !#strings.isEmpty(item.materialOption.name) and (item.material == null or !#strings.equalsIgnoreCase(#strings.trim(item.materialOption.name), #strings.trim(item.material.name)))}"
                                                     th:text="${item.materialOption.name}">18mm</div>

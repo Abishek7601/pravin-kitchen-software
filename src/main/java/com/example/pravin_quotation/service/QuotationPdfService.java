@@ -3,6 +3,7 @@ package com.example.pravin_quotation.service;
 import com.example.pravin_quotation.model.*;
 import com.example.pravin_quotation.repository.*;
 import com.example.pravin_quotation.util.CalculationFormula;
+import com.example.pravin_quotation.util.MaterialNameFormatter;
 
 import com.lowagie.text.Chunk;
 import com.lowagie.text.Document;
@@ -576,10 +577,11 @@ public class QuotationPdfService {
                                 workType = "-";
                             }
 
-                            String materialText = safe(itemDto.materialName());
-                            if (itemDto.materialOptionName() != null && !itemDto.materialOptionName().isBlank()
-                                    && !itemDto.materialOptionName().equalsIgnoreCase(materialText)) {
-                                materialText += " - " + itemDto.materialOptionName();
+                            String cleanMatName = MaterialNameFormatter.stripGradeLabel(safe(itemDto.materialName()));
+                            String cleanOptionName = MaterialNameFormatter.stripGradeLabel(safe(itemDto.materialOptionName()));
+                            String materialText = cleanMatName;
+                            if (!cleanOptionName.isBlank() && !cleanOptionName.equalsIgnoreCase(materialText)) {
+                                materialText = materialText.isBlank() ? cleanOptionName : (materialText + " - " + cleanOptionName);
                             }
 
                             String spec = safe(itemDto.specification()).trim();
@@ -659,25 +661,17 @@ public class QuotationPdfService {
                     String rawMatName = item.getMaterial() != null ? safe(item.getMaterial().getName()).trim() : "";
                     String optionName = item.getMaterialOption() != null ? safe(item.getMaterialOption().getName()).trim() : "";
 
-                    PricingMode itemGrade = item.getEffectivePricingMode() != null ? item.getEffectivePricingMode() : gradeForPage;
-                    String gradeSuffix = "";
-                    if (itemGrade != null) {
-                        switch (itemGrade) {
-                            case PREMIUM: gradeSuffix = " (Premium)"; break;
-                            case MIDDLE: gradeSuffix = " (Middle)"; break;
-                            case ECONOMY: gradeSuffix = " (Economy)"; break;
-                            default: gradeSuffix = " (" + itemGrade.name() + ")"; break;
-                        }
-                    }
+                    String cleanMatName = MaterialNameFormatter.stripGradeLabel(rawMatName);
+                    String cleanOptionName = MaterialNameFormatter.stripGradeLabel(optionName);
 
-                    String baseName = !rawMatName.isBlank() ? rawMatName : optionName;
-                    String optionSuffix = (!optionName.isBlank() && !optionName.equalsIgnoreCase(rawMatName) && !rawMatName.isBlank())
-                            ? " - " + optionName : "";
+                    String baseName = !cleanMatName.isBlank() ? cleanMatName : cleanOptionName;
+                    String optionSuffix = (!cleanOptionName.isBlank() && !cleanOptionName.equalsIgnoreCase(cleanMatName) && !cleanMatName.isBlank())
+                            ? " - " + cleanOptionName : "";
                     String materialText = baseName;
                     if (!materialText.isBlank()) {
-                        materialText = materialText + gradeSuffix + optionSuffix;
+                        materialText = materialText + optionSuffix;
                     } else {
-                        materialText = !gradeSuffix.isBlank() ? "-" + gradeSuffix : "-";
+                        materialText = "-";
                     }
 
                     // Specifications

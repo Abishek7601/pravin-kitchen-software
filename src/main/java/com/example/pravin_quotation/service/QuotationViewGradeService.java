@@ -5,6 +5,7 @@ import com.example.pravin_quotation.repository.*;
 import com.example.pravin_quotation.util.CalculationFormula;
 import com.example.pravin_quotation.util.DimensionFormatter;
 import com.example.pravin_quotation.util.IndianCurrencyFormatter;
+import com.example.pravin_quotation.util.MaterialNameFormatter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -214,11 +215,11 @@ public class QuotationViewGradeService {
                     String catName = item.getWorkCategory() != null ? item.getWorkCategory().getName().toUpperCase() : "-";
                     String workTypeName = resolveWorkTypeName(item, catName);
 
-                    String matName = item.getMaterial() != null ? item.getMaterial().getName() : "-";
+                    String matName = item.getMaterial() != null ? MaterialNameFormatter.stripGradeLabel(item.getMaterial().getName()) : "-";
                     String matOptionName = (item.getMaterialOption() != null
                             && item.getMaterial() != null
-                            && !item.getMaterialOption().getName().equalsIgnoreCase(item.getMaterial().getName()))
-                            ? item.getMaterialOption().getName() : null;
+                            && !MaterialNameFormatter.stripGradeLabel(item.getMaterialOption().getName()).equalsIgnoreCase(matName))
+                            ? MaterialNameFormatter.stripGradeLabel(item.getMaterialOption().getName()) : null;
 
                     String specText = item.getSpecification() != null && !item.getSpecification().isBlank()
                             ? item.getSpecification()
@@ -258,7 +259,7 @@ public class QuotationViewGradeService {
                             room.getRoom() != null ? room.getRoom() : "-",
                             catName,
                             workTypeName,
-                            matName + " (" + formatGrade(effectiveGrade) + ")",
+                            matName,
                             matOptionName,
                             true,
                             null,
@@ -361,9 +362,10 @@ public class QuotationViewGradeService {
                     if (isAlreadyTargetGrade) {
                         Material m = item.getMaterial();
                         materialAvailable = Boolean.TRUE.equals(m.getActive());
-                        matName = m.getName() + " (" + formatGrade(effectiveGrade) + ")";
-                        if (item.getMaterialOption() != null && !item.getMaterialOption().getName().equalsIgnoreCase(m.getName())) {
-                            matOptionName = item.getMaterialOption().getName();
+                        matName = MaterialNameFormatter.stripGradeLabel(m.getName());
+                        if (item.getMaterialOption() != null
+                                && !MaterialNameFormatter.stripGradeLabel(item.getMaterialOption().getName()).equalsIgnoreCase(matName)) {
+                            matOptionName = MaterialNameFormatter.stripGradeLabel(item.getMaterialOption().getName());
                         }
                         specText = item.getSpecification() != null && !item.getSpecification().isBlank()
                                 ? item.getSpecification()
@@ -392,7 +394,7 @@ public class QuotationViewGradeService {
 
                         if (res != null && res.available() && res.rate() != null && res.rate().compareTo(BigDecimal.ZERO) > 0) {
                             materialAvailable = true;
-                            matName = res.materialName() + " (" + formatGrade(effectiveGrade) + ")";
+                            matName = MaterialNameFormatter.stripGradeLabel(res.materialName());
                             specText = res.specification() != null ? res.specification() : "";
                             formula = res.formula() != null && !res.formula().isBlank() ? res.formula() : "(L + W) × H";
                             rate = res.rate();

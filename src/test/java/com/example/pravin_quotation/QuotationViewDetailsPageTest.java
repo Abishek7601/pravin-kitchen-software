@@ -1,21 +1,34 @@
 package com.example.pravin_quotation;
 
+import com.example.pravin_quotation.controller.EmployeeQuotationController;
 import com.example.pravin_quotation.controller.QuotationController;
-import com.example.pravin_quotation.model.Quotation;
-import com.example.pravin_quotation.model.QuotationStatus;
-import com.example.pravin_quotation.repository.QuotationRepository;
+import com.example.pravin_quotation.model.*;
+import com.example.pravin_quotation.repository.*;
+import com.example.pravin_quotation.service.QuotationViewGradeService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.ResourceLoader;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.web.csrf.DefaultCsrfToken;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.ui.ConcurrentModel;
 import org.springframework.ui.Model;
+import org.thymeleaf.ITemplateEngine;
+import org.thymeleaf.context.WebContext;
+import org.thymeleaf.web.servlet.JakartaServletWebApplication;
 
 import java.io.InputStream;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -31,6 +44,39 @@ public class QuotationViewDetailsPageTest {
 
     @Autowired
     private QuotationRepository quotationRepository;
+
+    @Autowired
+    private EmployeeQuotationController employeeQuotationController;
+
+    @Autowired
+    private QuotationRoomRepository quotationRoomRepository;
+
+    @Autowired
+    private QuotationItemRepository quotationItemRepository;
+
+    @Autowired
+    private CustomerRepository customerRepository;
+
+    @Autowired
+    private BranchRepository branchRepository;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private WorkCategoryRepository workCategoryRepository;
+
+    @Autowired
+    private MaterialRepository materialRepository;
+
+    @Autowired
+    private QuotationViewGradeService quotationViewGradeService;
+
+    @Autowired
+    private org.springframework.context.ApplicationContext applicationContext;
+
+    @Autowired
+    private ITemplateEngine templateEngine;
 
     @Autowired
     private ResourceLoader resourceLoader;
@@ -288,5 +334,167 @@ public class QuotationViewDetailsPageTest {
                 "Content type must be application/pdf");
         assertNotNull(response.getBody(), "PDF byte array must not be null");
         assertTrue(response.getBody().length > 0, "PDF byte array must not be empty");
+    }
+
+    @Test
+    @DisplayName("Admin and Employee Quotation Details pages remove grade labels from MATERIAL column while preserving material names, brackets, and specs")
+    public void testDetailsPagesRemoveGradeLabelsFromMaterialColumn() {
+        long ts = System.nanoTime();
+
+        Branch branch = new Branch();
+        branch.setName("Details-Branch-" + ts);
+        branch.setActive(true);
+        branch = branchRepository.save(branch);
+
+        Customer customer = new Customer();
+        customer.setName("Details Test Customer");
+        customer.setPhone("98111" + (ts % 100000));
+        customer.setBranch(branch);
+        customer = customerRepository.save(customer);
+
+        User emp = new User();
+        emp.setName("Details Employee");
+        emp.setEmail("details_emp_" + ts + "@test.com");
+        emp.setPassword("secret");
+        emp.setRole(Role.EMPLOYEE);
+        emp.setBranch(branch);
+        emp.setActive(true);
+        emp = userRepository.save(emp);
+
+        WorkCategory cat = workCategoryRepository.findByNameIgnoreCase("FOYER").orElseGet(() -> {
+            WorkCategory wc = new WorkCategory();
+            wc.setName("FOYER");
+            wc.setActive(true);
+            return workCategoryRepository.save(wc);
+        });
+
+        Material matUpper = saveMaterial("MARINE PLY LAMINATION BOX TYPE");
+        Material matLower = saveMaterial("marine ply lamination partition type");
+        Material matEcon = saveMaterial("MDF BOARD (Economy)");
+        Material matMid = saveMaterial("STANDARD GYPSUM BOARD (Middle)");
+        Material matBracketed = saveMaterial("FLUSH DOOR (WATERPROOF) (Standard)");
+
+        for (PricingMode mode : List.of(PricingMode.PREMIUM, PricingMode.MIDDLE, PricingMode.ECONOMY)) {
+            Quotation q = new Quotation();
+            q.setQuotationNumber("QT-DET-" + mode.name() + "-" + ts);
+            q.setCustomer(customer);
+            q.setBranch(branch);
+            q.setEmployee(emp);
+            q.setPricingMode(mode);
+            q.setSelectedGrade(mode);
+            q.setQuotationDate(LocalDate.now());
+            q.setStatus(QuotationStatus.PENDING);
+            q.setSubtotal(new BigDecimal("50000.00"));
+            q.setTotalAmount(new BigDecimal("50000.00"));
+            q.setGrandTotal(new BigDecimal("50000.00"));
+            q = quotationRepository.save(q);
+
+            QuotationRoom room = new QuotationRoom();
+            room.setQuotation(q);
+            room.setFloor("Ground Floor");
+            room.setRoom("1");
+            room.setActive(true);
+            room = quotationRoomRepository.save(room);
+
+            for (Material mat : List.of(matUpper, matLower, matEcon, matMid, matBracketed)) {
+                QuotationItem item = new QuotationItem();
+                item.setQuotationRoom(room);
+                item.setWorkCategory(cat);
+                item.setMaterial(mat);
+                item.setPricingMode(mode);
+                item.setSpecification("Marine Ply 710 Grade, 16mm Thickness");
+                item.setRate(new BigDecimal("1000.00"));
+                item.setAmount(new BigDecimal("10000.00"));
+                item.setActive(true);
+                quotationItemRepository.save(item);
+            }
+
+            // 1. Admin Quotation Details page render
+            ConcurrentModel adminModel = new ConcurrentModel();
+            String adminViewName = quotationController.viewQuotation(q.getId(), adminModel);
+            assertEquals("admin/quotation-view", adminViewName);
+            String adminHtml = renderTemplate(adminViewName, adminModel);
+            assertMaterialColumnClean(adminHtml, mode);
+
+            // 2. Employee Quotation Details page render
+            Authentication empAuth = new UsernamePasswordAuthenticationToken(
+                    emp.getEmail(), null, List.of(new SimpleGrantedAuthority("ROLE_EMPLOYEE")));
+            ConcurrentModel empModel = new ConcurrentModel();
+            String empViewName = employeeQuotationController.viewQuotation(q.getId(), empAuth, empModel);
+            assertEquals("employee/quotation-workspace", empViewName);
+            String empHtml = renderTemplate(empViewName, empModel);
+            assertMaterialColumnClean(empHtml, mode);
+
+            // 3. Dynamic Grade Switcher JSON service (QuotationViewGradeService)
+            QuotationViewGradeService.GradeViewResponse gradeResp = quotationViewGradeService.getGradeViewData(q.getId(), mode);
+            assertTrue(gradeResp.success());
+            for (QuotationViewGradeService.GradeViewItemDto dto : gradeResp.rooms().get(0).items()) {
+                assertFalse(dto.materialName().contains("(Premium)"), "DTO materialName must not contain (Premium): " + dto.materialName());
+                assertFalse(dto.materialName().contains("(Middle)"), "DTO materialName must not contain (Middle): " + dto.materialName());
+                assertFalse(dto.materialName().contains("(Standard)"), "DTO materialName must not contain (Standard): " + dto.materialName());
+                assertFalse(dto.materialName().contains("(Economy)"), "DTO materialName must not contain (Economy): " + dto.materialName());
+            }
+        }
+
+        // Confirm DB values remain untouched (Material entity uppercases names on persist)
+        assertEquals("MDF BOARD (ECONOMY)", materialRepository.findById(matEcon.getId()).orElseThrow().getName());
+        assertEquals("STANDARD GYPSUM BOARD (MIDDLE)", materialRepository.findById(matMid.getId()).orElseThrow().getName());
+        assertEquals("FLUSH DOOR (WATERPROOF) (STANDARD)", materialRepository.findById(matBracketed.getId()).orElseThrow().getName());
+
+        // Verify formatter preserves original lowercase/mixed capitalization directly
+        assertEquals("marine ply lamination partition type",
+                com.example.pravin_quotation.util.MaterialNameFormatter.formatDisplayMaterialName("marine ply lamination partition type (Premium)"));
+        assertEquals("marine ply lamination door type",
+                com.example.pravin_quotation.util.MaterialNameFormatter.formatDisplayMaterialName("marine ply lamination door type (Standard)"));
+        assertEquals("Flush Door (Waterproof)",
+                com.example.pravin_quotation.util.MaterialNameFormatter.formatDisplayMaterialName("Flush Door (Waterproof) (Economy)"));
+        assertEquals("STANDARD GYPSUM BOARD",
+                com.example.pravin_quotation.util.MaterialNameFormatter.formatDisplayMaterialName("STANDARD GYPSUM BOARD (Middle)"));
+    }
+
+    private Material saveMaterial(String name) {
+        Material m = new Material();
+        m.setName(name);
+        m.setActive(true);
+        return materialRepository.save(m);
+    }
+
+    private String renderTemplate(String templateName, Model model) {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        DefaultCsrfToken csrfToken = new DefaultCsrfToken("X-CSRF-TOKEN", "_csrf", "test-token");
+        request.setAttribute("_csrf", csrfToken);
+        var application = JakartaServletWebApplication.buildApplication(request.getServletContext());
+        var exchange = application.buildExchange(request, response);
+        WebContext context = new WebContext(exchange, request.getLocale(), model.asMap());
+        context.setVariable(
+                org.thymeleaf.spring6.expression.ThymeleafEvaluationContext.THYMELEAF_EVALUATION_CONTEXT_CONTEXT_VARIABLE_NAME,
+                new org.thymeleaf.spring6.expression.ThymeleafEvaluationContext(applicationContext, null)
+        );
+        context.setVariable("_csrf", csrfToken);
+        return templateEngine.process(templateName, context);
+    }
+
+    private static void assertMaterialColumnClean(String html, PricingMode mode) {
+        assertTrue(html.contains("<div class=\"material-name\">MARINE PLY LAMINATION BOX TYPE</div>"),
+                mode + " must render uppercase material name without grade");
+        assertTrue(html.contains("<div class=\"material-name\">MARINE PLY LAMINATION PARTITION TYPE</div>"),
+                mode + " must render partition material name without grade");
+        assertTrue(html.contains("<div class=\"material-name\">MDF BOARD</div>"),
+                mode + " must strip (ECONOMY) from MDF BOARD");
+        assertTrue(html.contains("<div class=\"material-name\">STANDARD GYPSUM BOARD</div>"),
+                mode + " must strip (MIDDLE) from STANDARD GYPSUM BOARD");
+        assertTrue(html.contains("<div class=\"material-name\">FLUSH DOOR (WATERPROOF)</div>"),
+                mode + " must preserve non-grade bracketed text (WATERPROOF)");
+        assertTrue(html.contains("Marine Ply 710 Grade, 16mm Thickness"),
+                mode + " must preserve SPECIFICATIONS column unchanged");
+
+        assertFalse(html.contains("(Premium)"));
+        assertFalse(html.contains("(Middle)"));
+        assertFalse(html.contains("(Standard)"));
+        assertFalse(html.contains("(Economy)"));
+        assertFalse(html.contains("(ECONOMY)"));
+        assertFalse(html.contains("(MIDDLE)"));
+        assertFalse(html.contains("(STANDARD)"));
     }
 }

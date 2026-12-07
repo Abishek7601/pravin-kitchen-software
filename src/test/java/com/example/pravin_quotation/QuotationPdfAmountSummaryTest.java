@@ -1643,4 +1643,102 @@ public class QuotationPdfAmountSummaryTest {
         adminReader.close();
         empReader.close();
     }
+
+    @Test
+    @DisplayName("PDF strips bracketed grade names from material names for Premium, Middle/Standard, and Economy across Admin and Employee PDFs")
+    void testMaterialNamesStripGradeBracketsInPdfAcrossAllGrades() throws Exception {
+        Material mBox = new Material();
+        mBox.setName("MARINE PLY LAMINATION BOX TYPE");
+        mBox.setActive(true);
+        mBox = materialRepository.save(mBox);
+
+        Material mMdf = new Material();
+        mMdf.setName("MDF BOARD (ECONOMY)");
+        mMdf.setActive(true);
+        mMdf = materialRepository.save(mMdf);
+
+        Material mGypsum = new Material();
+        mGypsum.setName("STANDARD GYPSUM BOARD (MIDDLE)");
+        mGypsum.setActive(true);
+        mGypsum = materialRepository.save(mGypsum);
+
+        Material mDoor = new Material();
+        mDoor.setName("FLUSH DOOR (WATERPROOF) (STANDARD)");
+        mDoor.setActive(true);
+        mDoor = materialRepository.save(mDoor);
+
+        for (PricingMode mode : java.util.List.of(PricingMode.PREMIUM, PricingMode.MIDDLE, PricingMode.ECONOMY)) {
+            Quotation q = new Quotation();
+            q.setQuotationNumber("QT-NOGRADE-MAT-" + mode.name() + "-" + System.nanoTime());
+            q.setCustomer(customer);
+            q.setBranch(branch);
+            q.setEmployee(adminUser);
+            q.setPricingMode(mode);
+            q.setSelectedGrade(mode);
+            q.setQuotationDate(LocalDate.now());
+            q.setStatus(QuotationStatus.PENDING);
+            q.setSubtotal(new BigDecimal("40000.00"));
+            q.setTotalAmount(new BigDecimal("40000.00"));
+            q.setGrandTotal(new BigDecimal("40000.00"));
+            q = quotationRepository.save(q);
+
+            QuotationRoom room = new QuotationRoom();
+            room.setQuotation(q);
+            room.setFloor("Ground Floor");
+            room.setRoom("Room 1");
+            room.setActive(true);
+            room = quotationRoomRepository.save(room);
+
+            for (Material mat : java.util.List.of(mBox, mMdf, mGypsum, mDoor)) {
+                QuotationItem item = new QuotationItem();
+                item.setQuotationRoom(room);
+                item.setWorkCategory(category);
+                item.setMaterial(mat);
+                item.setPricingMode(mode);
+                item.setSpecification("16mm Thickness");
+                item.setRate(new BigDecimal("1000.00"));
+                item.setAmount(new BigDecimal("10000.00"));
+                item.setOfferPrice(new BigDecimal("10000.00"));
+                item.setActive(true);
+                quotationItemRepository.save(item);
+            }
+
+            // Admin PDF
+            byte[] adminPdfBytes = quotationPdfService.generateQuotationPdf(q.getId(), mode);
+            assertNotNull(adminPdfBytes);
+            String adminPage2 = extractPageText(adminPdfBytes, 2).replaceAll("\\s+", " ");
+
+            assertTrue(adminPage2.contains("MARINE PLY LAMINATION BOX TYPE"), mode + " Admin PDF must contain clean box type material name");
+            assertTrue(adminPage2.contains("MDF BOARD"), mode + " Admin PDF must contain MDF BOARD");
+            assertTrue(adminPage2.contains("STANDARD GYPSUM BOARD"), mode + " Admin PDF must contain STANDARD GYPSUM BOARD");
+            assertTrue(adminPage2.contains("FLUSH DOOR (WATERPROOF)"), mode + " Admin PDF must preserve non-grade brackets like (WATERPROOF)");
+
+            assertFalse(adminPage2.contains("(PREMIUM)"), mode + " Admin PDF must not contain (PREMIUM)");
+            assertFalse(adminPage2.contains("(MIDDLE)"), mode + " Admin PDF must not contain (MIDDLE)");
+            assertFalse(adminPage2.contains("(STANDARD)"), mode + " Admin PDF must not contain (STANDARD)");
+            assertFalse(adminPage2.contains("(ECONOMY)"), mode + " Admin PDF must not contain (ECONOMY)");
+            assertTrue(adminPage2.contains("40,000.00"), mode + " Admin PDF must preserve total amount");
+
+            // Employee PDF
+            q.setEmployee(employeeUser);
+            q = quotationRepository.save(q);
+            byte[] empPdfBytes = quotationPdfService.generateQuotationPdf(q.getId(), mode);
+            assertNotNull(empPdfBytes);
+            String empPage2 = extractPageText(empPdfBytes, 2).replaceAll("\\s+", " ");
+
+            assertTrue(empPage2.contains("MARINE PLY LAMINATION BOX TYPE"));
+            assertTrue(empPage2.contains("MDF BOARD"));
+            assertTrue(empPage2.contains("STANDARD GYPSUM BOARD"));
+            assertTrue(empPage2.contains("FLUSH DOOR (WATERPROOF)"));
+            assertFalse(empPage2.contains("(PREMIUM)"));
+            assertFalse(empPage2.contains("(MIDDLE)"));
+            assertFalse(empPage2.contains("(STANDARD)"));
+            assertFalse(empPage2.contains("(ECONOMY)"));
+        }
+
+        // Confirm DB material names remain unmodified
+        assertEquals("MDF BOARD (ECONOMY)", materialRepository.findById(mMdf.getId()).orElseThrow().getName());
+        assertEquals("STANDARD GYPSUM BOARD (MIDDLE)", materialRepository.findById(mGypsum.getId()).orElseThrow().getName());
+        assertEquals("FLUSH DOOR (WATERPROOF) (STANDARD)", materialRepository.findById(mDoor.getId()).orElseThrow().getName());
+    }
 }
