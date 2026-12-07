@@ -171,6 +171,8 @@ public class QuotationPdfTypeMatchingGradeTest {
 
         assertFalse(page2Text.contains("ECONOMY GRADE QUOTATION"), "Large header title ECONOMY GRADE QUOTATION must be removed");
         assertTrue(page2Text.contains("Quotation Type:") && page2Text.contains("Economy"), "Quotation Type must be Economy");
+        assertTrue(normalizedText.contains("ENGINEERING WOOD BOX TYPE"), "Material name must appear without grade suffix");
+        assertFalse(normalizedText.contains("(ECONOMY)"), "Material name must not display (ECONOMY)");
         assertTrue(page2Text.contains("Division:"), "Must contain Division field");
         assertTrue(page2Text.contains("Total Amount"), "Footer must contain Total Amount");
     }
@@ -186,9 +188,12 @@ public class QuotationPdfTypeMatchingGradeTest {
         PdfReader reader = new PdfReader(pdfBytes);
         PdfTextExtractor extractor = new PdfTextExtractor(reader);
         String page2Text = extractor.getTextFromPage(2);
+        String normalizedText = page2Text.replaceAll("\\s+", " ");
 
         assertFalse(page2Text.contains("MIDDLE GRADE QUOTATION"), "Large header title MIDDLE GRADE QUOTATION must be removed");
         assertTrue(page2Text.contains("Quotation Type:") && page2Text.contains("Middle / Standard"), "Quotation Type must be Middle / Standard");
+        assertTrue(normalizedText.contains("MARINE PLY BOX TYPE"), "Material name must appear without grade suffix");
+        assertFalse(normalizedText.contains("(MIDDLE)"), "Material name must not display (MIDDLE)");
         assertTrue(page2Text.contains("Division:"), "Must contain Division field");
         assertTrue(page2Text.contains("Total Amount"), "Footer must contain Total Amount");
     }
@@ -204,9 +209,12 @@ public class QuotationPdfTypeMatchingGradeTest {
         PdfReader reader = new PdfReader(pdfBytes);
         PdfTextExtractor extractor = new PdfTextExtractor(reader);
         String page2Text = extractor.getTextFromPage(2);
+        String normalizedText = page2Text.replaceAll("\\s+", " ");
 
         assertFalse(page2Text.contains("PREMIUM GRADE QUOTATION"), "Large header title PREMIUM GRADE QUOTATION must be removed");
         assertTrue(page2Text.contains("Quotation Type:") && page2Text.contains("Premium"), "Quotation Type must be Premium");
+        assertTrue(normalizedText.contains("MARINE PLY BOX TYPE"), "Material name must appear without grade suffix");
+        assertFalse(normalizedText.contains("(PREMIUM)"), "Material name must not display (PREMIUM)");
         assertTrue(page2Text.contains("Division:"), "Must contain Division field");
         assertTrue(page2Text.contains("Total Amount"), "Footer must contain Total Amount");
     }
