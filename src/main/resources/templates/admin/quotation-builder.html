@@ -1137,6 +1137,9 @@
                         if (resData.parentId) {
                             state.parentId = Number(resData.parentId);
                         }
+                        if (resData.customerId) {
+                            state.selectedCustomerId = Number(resData.customerId);
+                        }
                         if (resData.quotationNumber && $('quoteNumberPreview')) {
                             $('quoteNumberPreview').textContent = resData.quotationNumber;
                         }

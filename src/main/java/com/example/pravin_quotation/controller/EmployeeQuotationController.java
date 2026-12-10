@@ -932,6 +932,7 @@ public class EmployeeQuotationController {
                 resp.put("redirectUrl", redirectUrl);
                 resp.put("quotationId", quotation.getId());
                 resp.put("parentId", quotation.getParent() != null ? quotation.getParent().getId() : redirectId);
+                resp.put("customerId", quotation.getCustomer() != null ? quotation.getCustomer().getId() : null);
                 resp.put("quotationNumber", quotation.getQuotationNumber());
                 return ResponseEntity.ok(resp);
             }
@@ -1020,6 +1021,7 @@ public class EmployeeQuotationController {
             resp.put("success", true);
             resp.put("quotationId", quotation.getId());
             resp.put("parentId", quotation.getParent() != null ? quotation.getParent().getId() : null);
+            resp.put("customerId", quotation.getCustomer() != null ? quotation.getCustomer().getId() : null);
             resp.put("quotationNumber", quotation.getQuotationNumber());
             resp.put("status", quotation.getStatus() != null ? quotation.getStatus().name() : "PENDING");
             return ResponseEntity.ok(resp);
@@ -1608,24 +1610,11 @@ public class EmployeeQuotationController {
                 customer.setName(com.example.pravin_quotation.util.TitleCaseUtils.toTitleCase(customerName.trim()));
             }
             if (phone != null && !phone.isBlank()) {
-                String cleanPhone = phone.trim();
-                java.util.Optional<Customer> existingByPhone = customerRepository.findByPhone(cleanPhone);
-                if (existingByPhone.isPresent() && !existingByPhone.get().getId().equals(customer.getId())) {
-                    throw new IllegalArgumentException("Phone number already exists");
-                }
-                customer.setPhone(cleanPhone);
+                customer.setPhone(phone.trim());
             }
             if (email != null) {
                 String cleanEmail = email.trim().toLowerCase();
-                if (!cleanEmail.isBlank()) {
-                    java.util.Optional<Customer> existingByEmail = customerRepository.findByEmail(cleanEmail);
-                    if (existingByEmail.isPresent() && !existingByEmail.get().getId().equals(customer.getId())) {
-                        throw new IllegalArgumentException("Email address already exists");
-                    }
-                    customer.setEmail(cleanEmail);
-                } else {
-                    customer.setEmail(null);
-                }
+                customer.setEmail(!cleanEmail.isBlank() ? cleanEmail : null);
             }
             if (address != null) {
                 customer.setAddress(address.isBlank() ? null : com.example.pravin_quotation.util.TitleCaseUtils.toTitleCase(address.trim()));
@@ -1706,20 +1695,8 @@ public class EmployeeQuotationController {
                     throw new org.springframework.security.access.AccessDeniedException("Unauthorized branch customer access");
                 }
                 String cleanPhone = phone.trim();
-                java.util.Optional<Customer> existingByPhone = customerRepository.findByPhone(cleanPhone);
-                if (existingByPhone.isPresent() && !existingByPhone.get().getId().equals(customer.getId())) {
-                    throw new IllegalArgumentException("Phone number already exists");
-                }
                 String cleanEmail = email != null ? email.trim().toLowerCase() : null;
-                if (cleanEmail != null && !cleanEmail.isBlank()) {
-                    java.util.Optional<Customer> existingByEmail = customerRepository.findByEmail(cleanEmail);
-                    if (existingByEmail.isPresent() && !existingByEmail.get().getId().equals(customer.getId())) {
-                        throw new IllegalArgumentException("Email address already exists");
-                    }
-                    customer.setEmail(cleanEmail);
-                } else {
-                    customer.setEmail(null);
-                }
+                customer.setEmail(cleanEmail != null && !cleanEmail.isBlank() ? cleanEmail : null);
                 customer.setName(com.example.pravin_quotation.util.TitleCaseUtils.toTitleCase(customerName.trim()));
                 customer.setPhone(cleanPhone);
                 customer.setAddress(address != null && !address.isBlank() ? com.example.pravin_quotation.util.TitleCaseUtils.toTitleCase(address.trim()) : null);

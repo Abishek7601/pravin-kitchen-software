@@ -40,13 +40,11 @@ public interface CustomerRepository extends JpaRepository<Customer, Long> {
 
     List<Customer> findByNameContainingIgnoreCase(String name);
 
-    boolean existsByEmail(String email);
+    List<Customer> findByEmail(String email);
 
-    Optional<Customer> findByEmail(String email);
+    List<Customer> findByEmailIgnoreCase(String email);
 
-    boolean existsByPhone(String phone);
-
-    Optional<Customer> findByPhone(String phone);
+    List<Customer> findByPhone(String phone);
 
     long countByActiveTrue();
 

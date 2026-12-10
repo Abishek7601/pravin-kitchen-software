@@ -1358,29 +1358,6 @@ public class AdminQuotationBuilderService {
                 String email = clean(request.email());
                 String address = TitleCaseUtils.toTitleCase(clean(request.address()));
 
-                // Check duplicate phone across other customers
-                java.util.Optional<Customer> existingByPhone = customerRepository.findByPhone(phone);
-                if (existingByPhone.isPresent() && !existingByPhone.get().getId().equals(existingCustomer.getId())) {
-                    if (request.id() == null) {
-                        existingCustomer = existingByPhone.get();
-                    } else {
-                        throw new IllegalArgumentException("Phone number already exists: A customer with phone number " + phone + " is already registered.");
-                    }
-                }
-
-                // Check duplicate email across other customers if provided
-                if (email != null && !email.isBlank()) {
-                    String lowerEmail = email.toLowerCase().trim();
-                    java.util.Optional<Customer> existingByEmail = customerRepository.findByEmail(lowerEmail);
-                    if (existingByEmail.isPresent() && !existingByEmail.get().getId().equals(existingCustomer.getId())) {
-                        if (request.id() == null) {
-                            existingCustomer = existingByEmail.get();
-                        } else {
-                            throw new IllegalArgumentException("Email address already exists: A customer with email " + lowerEmail + " is already registered.");
-                        }
-                    }
-                }
-
                 existingCustomer.setName(name);
                 existingCustomer.setPhone(phone);
                 existingCustomer.setEmail(email != null && !email.isBlank() ? email.toLowerCase().trim() : null);
@@ -1414,34 +1391,6 @@ public class AdminQuotationBuilderService {
         String phone = required(request.phone(), "Phone number").trim();
         String email = clean(request.email());
         String address = TitleCaseUtils.toTitleCase(clean(request.address()));
-
-        // Check if phone already exists
-        java.util.Optional<Customer> existingByPhone = customerRepository.findByPhone(phone);
-        if (existingByPhone.isPresent()) {
-            Customer existing = existingByPhone.get();
-            if (loggedInUser.getRole() == Role.EMPLOYEE) {
-                if (existing.getBranch() != null && !existing.getBranch().getId().equals(loggedInUser.getBranch().getId())) {
-                    throw new IllegalArgumentException("A customer with this phone number already belongs to another branch.");
-                }
-            }
-            // Existing customer found in this branch - reuse to avoid duplicate!
-            return existing;
-        }
-
-        // Email duplicate check if provided
-        if (email != null && !email.isBlank()) {
-            String lowerEmail = email.toLowerCase();
-            java.util.Optional<Customer> existingByEmail = customerRepository.findByEmail(lowerEmail);
-            if (existingByEmail.isPresent()) {
-                Customer existing = existingByEmail.get();
-                if (loggedInUser.getRole() == Role.EMPLOYEE) {
-                    if (existing.getBranch() != null && !existing.getBranch().getId().equals(loggedInUser.getBranch().getId())) {
-                        throw new IllegalArgumentException("A customer with this email already belongs to another branch.");
-                    }
-                }
-                return existing;
-            }
-        }
 
         Customer newCustomer = new Customer();
         newCustomer.setName(name);

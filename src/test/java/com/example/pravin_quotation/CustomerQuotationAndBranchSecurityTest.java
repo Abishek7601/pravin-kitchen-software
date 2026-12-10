@@ -254,7 +254,7 @@ public class CustomerQuotationAndBranchSecurityTest {
         assertEquals(branchB.getId(), q.getCustomer().getBranch().getId());
 
         // Verify customer is in repository and active
-        Customer savedCustomer = customerRepository.findByPhone(uniquePhone).orElse(null);
+        Customer savedCustomer = customerRepository.findByPhone(uniquePhone).stream().findFirst().orElse(null);
         assertNotNull(savedCustomer);
         assertTrue(savedCustomer.getActive());
         assertEquals("Anita Sharma", savedCustomer.getName());
