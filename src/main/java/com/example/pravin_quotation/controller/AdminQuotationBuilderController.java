@@ -447,6 +447,7 @@ public class AdminQuotationBuilderController {
                 resp.put("redirectUrl", redirectUrl);
                 resp.put("quotationId", quotation.getId());
                 resp.put("parentId", quotation.getParent() != null ? quotation.getParent().getId() : redirectId);
+                resp.put("customerId", quotation.getCustomer() != null ? quotation.getCustomer().getId() : null);
                 resp.put("quotationNumber", quotation.getQuotationNumber());
                 return ResponseEntity.ok(resp);
             }
@@ -476,6 +477,7 @@ public class AdminQuotationBuilderController {
             resp.put("success", true);
             resp.put("quotationId", quotation.getId());
             resp.put("parentId", quotation.getParent() != null ? quotation.getParent().getId() : null);
+            resp.put("customerId", quotation.getCustomer() != null ? quotation.getCustomer().getId() : null);
             resp.put("quotationNumber", quotation.getQuotationNumber());
             resp.put("status", quotation.getStatus() != null ? quotation.getStatus().name() : "PENDING");
             return ResponseEntity.ok(resp);
