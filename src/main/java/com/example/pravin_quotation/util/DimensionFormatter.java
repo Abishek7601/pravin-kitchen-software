@@ -16,10 +16,22 @@ public class DimensionFormatter {
      * - Formula L × H: L : 33 × H : 23 in.
      */
     public static String formatViewDimension(String formula, BigDecimal length, BigDecimal width, BigDecimal height) {
-        String norm = CalculationFormula.normalizeFormula(formula);
         String l = formatValue(length);
         String w = formatValue(width);
         String h = formatValue(height);
+
+        if (formula != null && !formula.isBlank()) {
+            java.util.Set<String> vars = FormulaEvaluator.detectVariables(FormulaEvaluator.cleanExpression(formula));
+            if (vars.size() == 1) {
+                if (vars.contains("L")) return "L : " + l + " in.";
+                if (vars.contains("W")) return "W : " + w + " in.";
+                if (vars.contains("H")) return "H : " + h + " in.";
+            } else if (vars.size() == 2 && !vars.contains("L") && vars.contains("W") && vars.contains("H")) {
+                return "W : " + w + " × H : " + h + " in.";
+            }
+        }
+
+        String norm = CalculationFormula.normalizeFormula(formula);
 
         if (CalculationFormula.FORMULA_L_X_H.equals(norm)) {
             return "L : " + l + " × H : " + h + " in.";

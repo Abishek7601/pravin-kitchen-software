@@ -119,23 +119,37 @@ public class CustomerController {
     // SAVE CUSTOMER
     // ==========================================
 
+    public String saveCustomer(
+            String name,
+            String email,
+            String phone,
+            String address,
+            Long branchId) {
+        return saveCustomer(name, email, phone, address, branchId, new org.springframework.ui.ExtendedModelMap());
+    }
+
     @PostMapping("/save")
     public String saveCustomer(
             @RequestParam String name,
             @RequestParam(required = false) String email,
             @RequestParam String phone,
             @RequestParam(required = false) String address,
-            @RequestParam Long branchId) {
+            @RequestParam(required = false) Long branchId,
+            Model model) {
 
-        customerService.createCustomer(
-                name,
-                email,
-                phone,
-                address,
-                branchId
-        );
+        try {
+            customerService.createCustomer(
+                    name,
+                    email,
+                    phone,
+                    address,
+                    branchId
+            );
 
-        return "redirect:/admin/customers";
+            return "redirect:/admin/customers";
+        } catch (IllegalArgumentException ex) {
+            return renderCustomerFormWithError(null, name, email, phone, address, branchId, ex.getMessage(), model);
+        }
     }
 
 
@@ -191,18 +205,48 @@ public class CustomerController {
             @RequestParam(required = false) String email,
             @RequestParam String phone,
             @RequestParam(required = false) String address,
-            @RequestParam Long branchId) {
+            @RequestParam(required = false) Long branchId,
+            Model model) {
 
-        customerService.updateCustomer(
-                id,
-                name,
-                email,
-                phone,
-                address,
-                branchId
-        );
+        try {
+            customerService.updateCustomer(
+                    id,
+                    name,
+                    email,
+                    phone,
+                    address,
+                    branchId
+            );
 
-        return "redirect:/admin/customers";
+            return "redirect:/admin/customers";
+        } catch (IllegalArgumentException ex) {
+            return renderCustomerFormWithError(id, name, email, phone, address, branchId, ex.getMessage(), model);
+        }
+    }
+
+    private String renderCustomerFormWithError(
+            Long id,
+            String name,
+            String email,
+            String phone,
+            String address,
+            Long branchId,
+            String errorMessage,
+            Model model) {
+
+        Customer submitted = new Customer();
+        submitted.setId(id);
+        submitted.setName(name);
+        submitted.setEmail(email);
+        submitted.setPhone(phone);
+        submitted.setAddress(address);
+        if (branchId != null) {
+            branchRepository.findById(branchId).ifPresent(submitted::setBranch);
+        }
+        model.addAttribute("customer", submitted);
+        model.addAttribute("branches", branchRepository.findAll());
+        model.addAttribute("errorMessage", errorMessage);
+        return "admin/customer-form";
     }
 
 

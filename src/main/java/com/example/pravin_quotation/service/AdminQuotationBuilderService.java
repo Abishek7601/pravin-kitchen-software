@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.example.pravin_quotation.model.*;
 import com.example.pravin_quotation.repository.*;
+import com.example.pravin_quotation.util.CustomerValidationUtils;
 import com.example.pravin_quotation.util.TitleCaseUtils;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -33,6 +34,12 @@ public class AdminQuotationBuilderService {
     private final QuotationItemService quotationItemService;
     private final QuotationItemSizeService quotationItemSizeService;
     private final QuotationCalculationService quotationCalculationService;
+
+    private final java.util.concurrent.ConcurrentHashMap<Long, java.util.concurrent.locks.ReentrantLock> quotationSaveLocks =
+            new java.util.concurrent.ConcurrentHashMap<>();
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private org.springframework.transaction.support.TransactionTemplate transactionTemplate;
 
     @org.springframework.beans.factory.annotation.Autowired
     public AdminQuotationBuilderService(
@@ -577,18 +584,100 @@ public class AdminQuotationBuilderService {
     // SAVE / AUTO-SAVE
     // =========================================================
 
-    @Transactional
     public Quotation save(
             BuilderRequest request,
             String loggedInEmail) {
-        return processQuotationSave(request, loggedInEmail, false);
+        return executeWithQuotationLock(request, () -> runInTransaction(() -> processQuotationSave(request, loggedInEmail, false)));
     }
 
-    @Transactional
     public Quotation autoSave(
             BuilderRequest request,
             String loggedInEmail) {
-        return processQuotationSave(request, loggedInEmail, true);
+        return executeWithQuotationLock(request, () -> runInTransaction(() -> processQuotationSave(request, loggedInEmail, true)));
+    }
+
+    private Quotation runInTransaction(java.util.function.Supplier<Quotation> action) {
+        if (transactionTemplate != null) {
+            return transactionTemplate.execute(status -> action.get());
+        }
+        return action.get();
+    }
+
+    private Quotation executeWithQuotationLock(BuilderRequest request, java.util.function.Supplier<Quotation> action) {
+        if (request == null) {
+            return action.get();
+        }
+        List<Long> lockIds = new ArrayList<>(2);
+        if (request.quotationId() != null) {
+            lockIds.add(request.quotationId());
+        }
+        if (request.parentId() != null && !lockIds.contains(request.parentId())) {
+            lockIds.add(request.parentId());
+        }
+        if (lockIds.isEmpty()) {
+            return action.get();
+        }
+        Collections.sort(lockIds);
+        List<java.util.concurrent.locks.ReentrantLock> acquired = new ArrayList<>(lockIds.size());
+        for (Long id : lockIds) {
+            java.util.concurrent.locks.ReentrantLock lock =
+                    quotationSaveLocks.computeIfAbsent(id, k -> new java.util.concurrent.locks.ReentrantLock());
+            lock.lock();
+            acquired.add(lock);
+        }
+        try {
+            return action.get();
+        } finally {
+            for (int i = acquired.size() - 1; i >= 0; i--) {
+                acquired.get(i).unlock();
+            }
+        }
+    }
+
+    private Quotation findQuotationForUpdate(Long id) {
+        if (id == null) {
+            return null;
+        }
+        Optional<Quotation> locked = quotationRepository.findByIdForUpdate(id);
+        if (locked != null && locked.isPresent()) {
+            return locked.get();
+        }
+        return quotationRepository.findById(id).orElse(null);
+    }
+
+    private void deactivateActiveRoomsAndItems(Quotation quotation, java.util.Set<Long> existingMaterialIds) {
+        if (quotation == null || quotation.getId() == null) {
+            return;
+        }
+        List<QuotationRoom> oldRooms = quotationRoomService.getActiveByQuotationId(quotation.getId());
+        if (oldRooms == null || oldRooms.isEmpty()) {
+            return;
+        }
+        for (QuotationRoom oldRoom : oldRooms) {
+            List<QuotationItem> oldItems = quotationItemService.getActiveByQuotationRoomId(oldRoom.getId());
+            if (oldItems != null) {
+                for (QuotationItem oi : oldItems) {
+                    if (oi.getMaterial() != null && oi.getMaterial().getId() != null) {
+                        existingMaterialIds.add(oi.getMaterial().getId());
+                    }
+                    if (quotationItemSizeService != null) {
+                        List<QuotationItemSize> oldSizes = quotationItemSizeService.getActiveSizes(oi.getId());
+                        if (oldSizes != null) {
+                            for (QuotationItemSize os : oldSizes) {
+                                try {
+                                    quotationItemSizeService.deactivate(os.getId());
+                                } catch (Exception ignored) {}
+                            }
+                        }
+                    }
+                    quotationItemService.deactivate(oi.getId());
+                }
+            }
+            quotationRoomService.deactivate(oldRoom.getId());
+        }
+        try {
+            quotationRepository.flush();
+        } catch (Exception ignored) {}
     }
 
     private Quotation processQuotationSave(
@@ -667,15 +756,15 @@ public class AdminQuotationBuilderService {
         boolean isEdit = false;
         java.util.Set<Long> existingMaterialIds = new java.util.HashSet<>();
 
-        // 1. Resolve existing quotation for single mixed-grade quotation
+        // 1. Resolve existing quotation for single mixed-grade quotation (pessimistic write lock)
         if (request.quotationId() != null) {
-            targetQuotation = quotationRepository.findById(request.quotationId()).orElse(null);
+            targetQuotation = findQuotationForUpdate(request.quotationId());
             if (targetQuotation != null) {
                 isEdit = true;
             }
         }
         if (targetQuotation == null && request.parentId() != null) {
-            targetQuotation = quotationRepository.findById(request.parentId()).orElse(null);
+            targetQuotation = findQuotationForUpdate(request.parentId());
             if (targetQuotation != null) {
                 isEdit = true;
             }
@@ -704,29 +793,7 @@ public class AdminQuotationBuilderService {
                     && !targetQuotation.getBranch().getId().equals(loggedInUser.getBranch().getId())) {
                 throw new AccessDeniedException("Unauthorized: Cannot edit quotations for another branch.");
             }
-            List<QuotationRoom> oldRooms = quotationRoomService.getActiveByQuotationId(targetQuotation.getId());
-            for (QuotationRoom oldRoom : oldRooms) {
-                List<QuotationItem> oldItems = quotationItemService.getActiveByQuotationRoomId(oldRoom.getId());
-                if (oldItems != null) {
-                    for (QuotationItem oi : oldItems) {
-                        if (oi.getMaterial() != null && oi.getMaterial().getId() != null) {
-                            existingMaterialIds.add(oi.getMaterial().getId());
-                        }
-                        if (quotationItemSizeService != null) {
-                            List<QuotationItemSize> oldSizes = quotationItemSizeService.getActiveSizes(oi.getId());
-                            if (oldSizes != null) {
-                                for (QuotationItemSize os : oldSizes) {
-                                    try {
-                                        quotationItemSizeService.deactivate(os.getId());
-                                    } catch (Exception ignored) {}
-                                }
-                            }
-                        }
-                        quotationItemService.deactivate(oi.getId());
-                    }
-                }
-                quotationRoomService.deactivate(oldRoom.getId());
-            }
+            deactivateActiveRoomsAndItems(targetQuotation, existingMaterialIds);
         }
 
         // Customer resolution
@@ -847,7 +914,11 @@ public class AdminQuotationBuilderService {
                 existingChild = quotationRepository.findByQuotationNumber(expectedChildNumber).orElse(null);
             }
             if (existingChild != null) {
-                targetQuotation = existingChild;
+                targetQuotation = findQuotationForUpdate(existingChild.getId());
+                if (targetQuotation == null) {
+                    targetQuotation = existingChild;
+                }
+                deactivateActiveRoomsAndItems(targetQuotation, existingMaterialIds);
                 targetQuotation.setCustomer(customer);
                 if (branch != null) targetQuotation.setBranch(branch);
                 targetQuotation.setQuotationDate(effectiveQuotationDate);
@@ -1353,8 +1424,10 @@ public class AdminQuotationBuilderService {
                     }
                 }
 
-                String name = TitleCaseUtils.toTitleCase(required(request.name(), "Customer name").trim());
-                String phone = required(request.phone(), "Phone number").trim();
+                String name = TitleCaseUtils.toTitleCase(
+                        CustomerValidationUtils.validateCustomerName(required(request.name(), "Customer name")));
+                String phone = CustomerValidationUtils.validateIndianMobileNumber(
+                        required(request.phone(), "Phone number"));
                 String email = clean(request.email());
                 String address = TitleCaseUtils.toTitleCase(clean(request.address()));
 
@@ -1387,8 +1460,10 @@ public class AdminQuotationBuilderService {
         }
 
         // Case 3: New Customer creation
-        String name = TitleCaseUtils.toTitleCase(required(request.name(), "Customer name").trim());
-        String phone = required(request.phone(), "Phone number").trim();
+        String name = TitleCaseUtils.toTitleCase(
+                CustomerValidationUtils.validateCustomerName(required(request.name(), "Customer name")));
+        String phone = CustomerValidationUtils.validateIndianMobileNumber(
+                required(request.phone(), "Phone number"));
         String email = clean(request.email());
         String address = TitleCaseUtils.toTitleCase(clean(request.address()));
 
@@ -1465,9 +1540,17 @@ public class AdminQuotationBuilderService {
             );
         }
 
-        if (request.customer().id() == null) {
-            required(request.customer().name(), "Customer name");
-            required(request.customer().phone(), "Phone number");
+        boolean isEditRequest = request.quotationId() != null || request.parentId() != null;
+        if (request.customer().id() == null || isEditRequest) {
+            CustomerValidationUtils.validateCustomerName(request.customer().name());
+            CustomerValidationUtils.validateIndianMobileNumber(request.customer().phone());
+        } else {
+            if (request.customer().name() != null && !request.customer().name().isBlank()) {
+                CustomerValidationUtils.validateCustomerName(request.customer().name());
+            }
+            if (request.customer().phone() != null && !request.customer().phone().isBlank()) {
+                CustomerValidationUtils.validateIndianMobileNumber(request.customer().phone());
+            }
         }
 
         if (request.validUntil() != null && request.quotationDate() != null) {

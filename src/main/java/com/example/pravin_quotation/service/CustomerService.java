@@ -6,6 +6,7 @@ import com.example.pravin_quotation.model.Customer;
 import com.example.pravin_quotation.repository.BranchRepository;
 import com.example.pravin_quotation.repository.CustomerRepository;
 import com.example.pravin_quotation.repository.QuotationRepository;
+import com.example.pravin_quotation.util.CustomerValidationUtils;
 import com.example.pravin_quotation.util.TitleCaseUtils;
 import org.springframework.stereotype.Service;
 
@@ -341,21 +342,8 @@ public class CustomerService {
             String phone,
             Long branchId) {
 
-        if (name == null
-                || name.trim().isEmpty()) {
-
-            throw new IllegalArgumentException(
-                    "Customer name is required");
-        }
-
-
-        if (phone == null
-                || phone.trim().isEmpty()) {
-
-            throw new IllegalArgumentException(
-                    "Customer phone number is required");
-        }
-
+        CustomerValidationUtils.validateCustomerName(name);
+        CustomerValidationUtils.validateIndianMobileNumber(phone);
 
         if (branchId == null) {
 

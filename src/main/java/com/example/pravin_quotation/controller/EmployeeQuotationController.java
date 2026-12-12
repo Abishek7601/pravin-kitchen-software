@@ -30,6 +30,7 @@ import com.example.pravin_quotation.repository.PricingRepository;
 import com.example.pravin_quotation.repository.QuotationRepository;
 import com.example.pravin_quotation.repository.UserRepository;
 import com.example.pravin_quotation.repository.WorkCategoryRepository;
+import com.example.pravin_quotation.util.CustomerValidationUtils;
 import com.example.pravin_quotation.util.PaginationUtils;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -1424,6 +1425,34 @@ public class EmployeeQuotationController {
 
 
     // ============================================================
+    public String saveQuotation(
+            Long customerId,
+            String customerName,
+            String phone,
+            String email,
+            String address,
+            String quotationDate,
+            PricingMode pricingMode,
+            Long divisionId,
+            String customerRequirements,
+            String notes,
+            Authentication authentication) {
+        return saveQuotation(
+                customerId,
+                customerName,
+                phone,
+                email,
+                address,
+                quotationDate,
+                pricingMode,
+                divisionId,
+                customerRequirements,
+                notes,
+                authentication,
+                new org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap()
+        );
+    }
+
     @PostMapping("/save")
     public String saveQuotation(
 
@@ -1457,8 +1486,41 @@ public class EmployeeQuotationController {
             @RequestParam(required = false)
             String notes,
 
-            Authentication authentication
+            Authentication authentication,
+            RedirectAttributes redirectAttributes
     ) {
+        try {
+            return saveQuotationInternal(
+                    customerId,
+                    customerName,
+                    phone,
+                    email,
+                    address,
+                    quotationDate,
+                    pricingMode,
+                    divisionId,
+                    customerRequirements,
+                    notes,
+                    authentication
+            );
+        } catch (IllegalArgumentException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+            return "redirect:/employee/quotations/new";
+        }
+    }
+
+    private String saveQuotationInternal(
+            Long customerId,
+            String customerName,
+            String phone,
+            String email,
+            String address,
+            String quotationDate,
+            PricingMode pricingMode,
+            Long divisionId,
+            String customerRequirements,
+            String notes,
+            Authentication authentication) {
 
         User employee =
                 getLoggedInEmployee(authentication);
@@ -1478,12 +1540,12 @@ public class EmployeeQuotationController {
                 throw new org.springframework.security.access.AccessDeniedException("Unauthorized branch customer access");
             }
         } else {
-            String finalCustomerName = (customerName == null || customerName.isBlank()) ? "Draft Customer" : customerName.trim();
-            String finalPhone = (phone == null || phone.isBlank()) ? "0000000000" : phone.trim();
+            String validName = CustomerValidationUtils.validateCustomerName(customerName);
+            String validPhone = CustomerValidationUtils.validateIndianMobileNumber(phone);
             customer = customerService.createOrUpdateForQuotation(
-                    finalCustomerName,
+                    validName,
                     email,
-                    finalPhone,
+                    validPhone,
                     address,
                     employee.getBranch().getId()
             );
@@ -1607,10 +1669,11 @@ public class EmployeeQuotationController {
                 throw new org.springframework.security.access.AccessDeniedException("Unauthorized branch customer access");
             }
             if (customerName != null && !customerName.isBlank()) {
-                customer.setName(com.example.pravin_quotation.util.TitleCaseUtils.toTitleCase(customerName.trim()));
+                String validName = CustomerValidationUtils.validateCustomerName(customerName);
+                customer.setName(com.example.pravin_quotation.util.TitleCaseUtils.toTitleCase(validName));
             }
             if (phone != null && !phone.isBlank()) {
-                customer.setPhone(phone.trim());
+                customer.setPhone(CustomerValidationUtils.validateIndianMobileNumber(phone));
             }
             if (email != null) {
                 String cleanEmail = email.trim().toLowerCase();
@@ -1694,10 +1757,11 @@ public class EmployeeQuotationController {
                 if (customer.getBranch() == null || !customer.getBranch().getId().equals(employee.getBranch().getId())) {
                     throw new org.springframework.security.access.AccessDeniedException("Unauthorized branch customer access");
                 }
-                String cleanPhone = phone.trim();
+                String validName = CustomerValidationUtils.validateCustomerName(customerName);
+                String cleanPhone = CustomerValidationUtils.validateIndianMobileNumber(phone);
                 String cleanEmail = email != null ? email.trim().toLowerCase() : null;
                 customer.setEmail(cleanEmail != null && !cleanEmail.isBlank() ? cleanEmail : null);
-                customer.setName(com.example.pravin_quotation.util.TitleCaseUtils.toTitleCase(customerName.trim()));
+                customer.setName(com.example.pravin_quotation.util.TitleCaseUtils.toTitleCase(validName));
                 customer.setPhone(cleanPhone);
                 customer.setAddress(address != null && !address.isBlank() ? com.example.pravin_quotation.util.TitleCaseUtils.toTitleCase(address.trim()) : null);
                 customer = customerRepository.save(customer);

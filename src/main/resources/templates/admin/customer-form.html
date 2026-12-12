@@ -17,6 +17,7 @@
   <link rel="stylesheet"
         th:href="@{/css/customer-form.css}">
   <script th:src="@{/js/title-capitalization.js}"></script>
+  <script th:src="@{/js/customer-validation.js}"></script>
 
 </head>
 
@@ -138,6 +139,13 @@
       </div>
 
 
+      <div th:if="${errorMessage}"
+           class="alert alert-error"
+           style="background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; border-radius: 10px; padding: 12px 16px; margin-bottom: 16px; font-weight: 600;"
+           th:text="${errorMessage}">
+      </div>
+
+
       <!-- =====================================
            FORM
       ====================================== -->
@@ -166,7 +174,10 @@
                   th:value="${customer.name}"
                   placeholder="Enter customer full name"
                   autocomplete="name"
+                  maxlength="150"
                   required>
+
+          <small id="nameError" class="field-validation-error" aria-live="polite"></small>
 
           <small>
             Enter the customer's full name.
@@ -214,8 +225,12 @@
                   th:value="${customer.phone}"
                   placeholder="Enter phone number"
                   autocomplete="tel"
-                  maxlength="15"
+                  inputmode="numeric"
+                  maxlength="10"
+                  pattern="[6-9][0-9]{9}"
                   required>
+
+          <small id="phoneError" class="field-validation-error" aria-live="polite"></small>
 
           <small>
             Enter the customer's primary contact number.
@@ -365,20 +380,19 @@
 
   document.addEventListener("DOMContentLoaded", function () {
 
-      const phoneInput =
-          document.getElementById("phone");
+      const nameInput = document.getElementById("name");
+      const nameError = document.getElementById("nameError");
+      const phoneInput = document.getElementById("phone");
+      const phoneError = document.getElementById("phoneError");
 
-      if (phoneInput) {
-
-          phoneInput.addEventListener("input", function () {
-
-              this.value =
-                  this.value.replace(/[^0-9+\-\s]/g, "");
-
+      if (window.CustomerValidation) {
+          window.CustomerValidation.attachCustomerFieldValidation({
+              nameInput: nameInput,
+              nameErrorEl: nameError,
+              phoneInput: phoneInput,
+              phoneErrorEl: phoneError
           });
-
       }
-
 
       const form =
           document.querySelector(".customer-form");
@@ -387,41 +401,24 @@
 
           form.addEventListener("submit", function (event) {
 
-              const name =
-                  document.getElementById("name").value.trim();
-
-              const phone =
-                  document.getElementById("phone").value.trim();
-
               const district =
                   document.getElementById("branchId").value;
 
-
-              if (!name) {
-
-                  event.preventDefault();
-
-                  alert("Please enter customer name.");
-
-                  document.getElementById("name").focus();
-
-                  return;
-
+              if (window.CustomerValidation) {
+                  const result = window.CustomerValidation.validateCustomerFormFields({
+                      nameInput: nameInput,
+                      nameErrorEl: nameError,
+                      phoneInput: phoneInput,
+                      phoneErrorEl: phoneError
+                  });
+                  if (!result.valid) {
+                      event.preventDefault();
+                      if (result.firstInvalidInput) {
+                          result.firstInvalidInput.focus();
+                      }
+                      return;
+                  }
               }
-
-
-              if (!phone) {
-
-                  event.preventDefault();
-
-                  alert("Please enter customer phone number.");
-
-                  document.getElementById("phone").focus();
-
-                  return;
-
-              }
-
 
               if (!district) {
 
