@@ -154,7 +154,7 @@ public class DuplicateCustomerAllowanceTest {
         assertTrue(byEmail.size() >= 3);
 
         // Update customer with different details back to identical duplicate details must succeed
-        Customer other = customerService.createCustomer("Different Name", "9998887776", "other@test.com", "Nagercoil", branch.getId());
+        Customer other = customerService.createCustomer("Different Name", "other@test.com", "9998887776", "Nagercoil", branch.getId());
         Customer updated = customerService.updateCustomer(other.getId(), "Abin", email, phone, "Marthandam", branch.getId());
         assertEquals(other.getId(), updated.getId());
         assertEquals(phone, updated.getPhone());

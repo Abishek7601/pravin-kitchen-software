@@ -108,4 +108,12 @@ public class DimensionFormatterTest {
         assertTrue(empWorkspace.contains("@dimFormatter.formatDimension"), "Employee workspace must use @dimFormatter.formatDimension");
         assertTrue(fragTable.contains("@dimFormatter.formatDimension"), "Fragment table must use @dimFormatter.formatDimension");
     }
+
+    @Test
+    @DisplayName("Custom/other configured formulas format only used dimensions and never show unused 0.00")
+    public void testCustomFormulasOmitUnusedDimensions() {
+        assertEquals("W : 24 × H : 36 in.", DimensionFormatter.formatViewDimension("W × H", BigDecimal.ZERO, new BigDecimal("24"), new BigDecimal("36")));
+        assertEquals("L : 48 in.", DimensionFormatter.formatViewDimension("L", new BigDecimal("48"), BigDecimal.ZERO, BigDecimal.ZERO));
+        assertEquals("H : 30 in.", DimensionFormatter.formatViewDimension("H", BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("30")));
+    }
 }
