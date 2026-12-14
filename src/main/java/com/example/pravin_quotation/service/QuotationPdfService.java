@@ -569,9 +569,13 @@ public class QuotationPdfService {
                     for (QuotationViewGradeService.GradeViewRoomDto roomDto : gradeData.rooms()) {
                         if (roomDto.items() == null || roomDto.items().isEmpty()) continue;
                         String floorName = roomDto.floor() != null && !roomDto.floor().isBlank() ? roomDto.floor() : "Ground Floor";
+                        String roomLabel = roomDto.room() != null ? roomDto.room().trim() : "";
+                        String baseRoomSuffix = roomLabel.isBlank() ? "" : (roomLabel.toLowerCase(Locale.ROOT).startsWith("room") ? " - " + roomLabel : " - Room " + roomLabel);
 
                         for (QuotationViewGradeService.GradeViewItemDto itemDto : roomDto.items()) {
-                            String catName = itemDto.categoryName() != null && !itemDto.categoryName().isBlank() ? itemDto.categoryName() : "General";
+                            String baseCat = itemDto.categoryName() != null && !itemDto.categoryName().isBlank() ? itemDto.categoryName().trim() : "General";
+                            boolean isBedroom = baseCat.toLowerCase(Locale.ROOT).contains("bedroom");
+                            String catName = isBedroom ? (baseCat + baseRoomSuffix) : baseCat;
                             String workType = safe(itemDto.workTypeName());
                             if (workType.isBlank() || workType.equals("-")) {
                                 workType = "-";
@@ -644,6 +648,8 @@ public class QuotationPdfService {
                     continue;
                 }
                 String floorName = room.getFloor() != null && !room.getFloor().isBlank() ? room.getFloor() : "Ground Floor";
+                String roomLabel = room.getRoom() != null ? room.getRoom().trim() : "";
+                String baseRoomSuffix = roomLabel.isBlank() ? "" : (roomLabel.toLowerCase(Locale.ROOT).startsWith("room") ? " - " + roomLabel : " - Room " + roomLabel);
                 List<QuotationItem> items = quotationItemRepository.findByQuotationRoomId(room.getId());
 
                 for (QuotationItem item : items) {
@@ -651,8 +657,11 @@ public class QuotationPdfService {
                         continue;
                     }
 
-                    // Work Category
-                    String catName = item.getWorkCategory() != null ? safe(item.getWorkCategory().getName()) : "General";
+                    // Work Category + Room Number (Bedroom only)
+                    String baseCat = item.getWorkCategory() != null ? safe(item.getWorkCategory().getName()).trim() : "General";
+                    if (baseCat.isBlank()) baseCat = "General";
+                    boolean isBedroom = baseCat.toLowerCase(Locale.ROOT).contains("bedroom");
+                    String catName = isBedroom ? (baseCat + baseRoomSuffix) : baseCat;
 
                     // Work Type
                     String workType = QuotationViewGradeService.resolveWorkTypeName(item, catName);
@@ -863,7 +872,7 @@ public class QuotationPdfService {
                     float fullPageHeight = document.top() - document.bottom();
 
                     // If insufficient space is available on current page, move to next page
-                    if (availableSpace < sectionHeight + 25f && availableSpace < fullPageHeight - 50f) {
+                    if (availableSpace < sectionHeight + 6f && availableSpace < fullPageHeight - 30f) {
                         document.newPage();
                     }
 
@@ -1620,8 +1629,8 @@ public class QuotationPdfService {
         cell.setBackgroundColor(Color.WHITE);
         cell.setHorizontalAlignment(Element.ALIGN_CENTER);
         cell.setVerticalAlignment(Element.ALIGN_MIDDLE);
-        cell.setPaddingTop(7.0f);
-        cell.setPaddingBottom(7.0f);
+        cell.setPaddingTop(4.5f);
+        cell.setPaddingBottom(4.5f);
         cell.setBorderColor(COLOR_BORDER);
         cell.setBorderWidth(0.5f);
         table.addCell(cell);
@@ -1631,17 +1640,17 @@ public class QuotationPdfService {
         Font catFont;
         try {
             BaseFont arialBold = BaseFont.createFont("C:/Windows/Fonts/arialbd.ttf", BaseFont.IDENTITY_H, BaseFont.EMBEDDED);
-            catFont = new Font(arialBold, 11.5f, Font.NORMAL, COLOR_TEXT_DARK);
+            catFont = new Font(arialBold, 11.5f, Font.BOLD, COLOR_TEXT_DARK);
         } catch (Exception e) {
-            catFont = new Font(Font.HELVETICA, 11.5f, Font.BOLD, COLOR_TEXT_DARK);
+            catFont = new Font(Font.HELVETICA, 12.0f, Font.BOLD, COLOR_TEXT_DARK);
         }
         PdfPCell cell = new PdfPCell(new Phrase(formatSectionHeading(categoryName), catFont));
         cell.setColspan(table.getNumberOfColumns());
         cell.setBackgroundColor(Color.WHITE);
         cell.setHorizontalAlignment(Element.ALIGN_LEFT);
         cell.setVerticalAlignment(Element.ALIGN_MIDDLE);
-        cell.setPaddingTop(7.0f);
-        cell.setPaddingBottom(7.0f);
+        cell.setPaddingTop(4.5f);
+        cell.setPaddingBottom(4.5f);
         cell.setPaddingLeft(12.0f);
         cell.setBorderColor(COLOR_BORDER);
         cell.setBorderWidth(0.5f);
