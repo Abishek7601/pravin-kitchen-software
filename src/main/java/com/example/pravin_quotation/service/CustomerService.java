@@ -6,6 +6,7 @@ import com.example.pravin_quotation.model.Customer;
 import com.example.pravin_quotation.repository.BranchRepository;
 import com.example.pravin_quotation.repository.CustomerRepository;
 import com.example.pravin_quotation.repository.QuotationRepository;
+import com.example.pravin_quotation.util.CustomerValidationUtils;
 import com.example.pravin_quotation.util.TitleCaseUtils;
 import org.springframework.stereotype.Service;
 
@@ -166,27 +167,6 @@ public class CustomerService {
                         ? null
                         : TitleCaseUtils.toTitleCase(address.trim());
 
-
-        // Duplicate email check
-
-        if (customerEmail != null
-                && !customerEmail.isEmpty()
-                && customerRepository.existsByEmail(customerEmail)) {
-
-            throw new IllegalArgumentException(
-                    "Email address already exists");
-        }
-
-
-        // Duplicate phone check
-
-        if (customerRepository.existsByPhone(customerPhone)) {
-
-            throw new IllegalArgumentException(
-                    "Phone number already exists");
-        }
-
-
         Branch branch =
                 branchRepository.findById(branchId)
                         .orElseThrow(() ->
@@ -244,28 +224,7 @@ public class CustomerService {
         Branch branch = branchRepository.findById(branchId)
                 .orElseThrow(() -> new IllegalArgumentException("District not found"));
 
-        Customer customer = customerRepository.findByPhone(customerPhone).orElse(null);
-
-        if (customer == null) {
-            if (customerEmail != null && !customerEmail.isEmpty()
-                    && customerRepository.existsByEmail(customerEmail)) {
-                throw new IllegalArgumentException("Email address already exists");
-            }
-
-            customer = new Customer();
-            customer.setActive(true);
-        } else if (customerEmail != null && !customerEmail.isEmpty()) {
-            Customer emailOwner = customerRepository.findAll().stream()
-                    .filter(existing -> existing.getEmail() != null
-                            && existing.getEmail().equalsIgnoreCase(customerEmail))
-                    .findFirst()
-                    .orElse(null);
-
-            if (emailOwner != null && !emailOwner.getId().equals(customer.getId())) {
-                throw new IllegalArgumentException("Email address already belongs to another customer");
-            }
-        }
-
+        Customer customer = new Customer();
         customer.setName(customerName);
         customer.setPhone(customerPhone);
         customer.setEmail(customerEmail == null || customerEmail.isEmpty() ? null : customerEmail);
@@ -306,52 +265,6 @@ public class CustomerService {
 
         String customerPhone =
                 phone.trim();
-
-
-        // Check duplicate email
-
-        if (customerEmail != null
-                && !customerEmail.isEmpty()) {
-
-            Customer existingEmail =
-                    customerRepository.findAll()
-                            .stream()
-                            .filter(existing ->
-                                    existing.getEmail() != null
-                                            && existing.getEmail()
-                                            .equalsIgnoreCase(
-                                                    customerEmail))
-                            .findFirst()
-                            .orElse(null);
-
-            if (existingEmail != null
-                    && !existingEmail.getId().equals(id)) {
-
-                throw new IllegalArgumentException(
-                        "Email address already exists");
-            }
-        }
-
-
-        // Check duplicate phone
-
-        Customer existingPhone =
-                customerRepository.findAll()
-                        .stream()
-                        .filter(existing ->
-                                existing.getPhone() != null
-                                        && existing.getPhone()
-                                        .equals(customerPhone))
-                        .findFirst()
-                        .orElse(null);
-
-        if (existingPhone != null
-                && !existingPhone.getId().equals(id)) {
-
-            throw new IllegalArgumentException(
-                    "Phone number already exists");
-        }
-
 
         Branch branch =
                 branchRepository.findById(branchId)
@@ -429,21 +342,8 @@ public class CustomerService {
             String phone,
             Long branchId) {
 
-        if (name == null
-                || name.trim().isEmpty()) {
-
-            throw new IllegalArgumentException(
-                    "Customer name is required");
-        }
-
-
-        if (phone == null
-                || phone.trim().isEmpty()) {
-
-            throw new IllegalArgumentException(
-                    "Customer phone number is required");
-        }
-
+        CustomerValidationUtils.validateCustomerName(name);
+        CustomerValidationUtils.validateIndianMobileNumber(phone);
 
         if (branchId == null) {
 

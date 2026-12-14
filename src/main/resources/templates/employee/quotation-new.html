@@ -12,6 +12,7 @@
     <link rel="stylesheet"
           th:href="@{/css/employee-quotation-new.css}">
     <script th:src="@{/js/title-capitalization.js}"></script>
+    <script th:src="@{/js/customer-validation.js}"></script>
 </head>
 
 <body>
@@ -49,6 +50,11 @@
                     <span>Valid Until</span>
                     <strong id="validUntilPreview">365 Days</strong>
                 </div>
+            </div>
+
+            <div th:if="${errorMessage}"
+                 style="background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; border-radius: 10px; padding: 12px 16px; margin-bottom: 16px; font-weight: 600;"
+                 th:text="${errorMessage}">
             </div>
 
             <form th:action="@{/employee/quotations/save}"
@@ -89,6 +95,7 @@
                                    maxlength="150"
                                    placeholder="Enter customer name"
                                    required>
+                            <small id="customerNameError" class="field-validation-error" aria-live="polite"></small>
                         </div>
 
                         <div class="form-group">
@@ -100,9 +107,12 @@
                                    id="phone"
                                    name="phone"
                                    class="form-control"
-                                   maxlength="20"
+                                   inputmode="numeric"
+                                   maxlength="10"
+                                   pattern="[6-9][0-9]{9}"
                                    placeholder="Enter phone number"
                                    required>
+                            <small id="phoneError" class="field-validation-error" aria-live="polite"></small>
                         </div>
 
                         <div class="form-group">
@@ -324,14 +334,9 @@
         }
 
         const phone = document.getElementById("phone");
-
-        if (phone) {
-            phone.addEventListener("input", function () {
-                this.value = this.value.replace(/[^0-9+()\-\s]/g, "");
-            });
-        }
-
+        const phoneError = document.getElementById("phoneError");
         const customerName = document.getElementById("customerName");
+        const customerNameError = document.getElementById("customerNameError");
         const address = document.getElementById("address");
         const email = document.getElementById("email");
         const quotationForm = document.getElementById("quotationForm");
@@ -339,6 +344,15 @@
         if (typeof attachTitleCapitalization === "function") {
             if (customerName) attachTitleCapitalization(customerName);
             if (address) attachTitleCapitalization(address);
+        }
+
+        if (window.CustomerValidation) {
+            window.CustomerValidation.attachCustomerFieldValidation({
+                nameInput: customerName,
+                nameErrorEl: customerNameError,
+                phoneInput: phone,
+                phoneErrorEl: phoneError
+            });
         }
 
         if (email) {
@@ -350,7 +364,7 @@
         }
 
         if (quotationForm) {
-            quotationForm.addEventListener("submit", function () {
+            quotationForm.addEventListener("submit", function (event) {
                 if (typeof toTitleCase === "function") {
                     if (customerName && customerName.value) {
                         customerName.value = toTitleCase(customerName.value.trim());
@@ -361,6 +375,21 @@
                 }
                 if (email && email.value) {
                     email.value = email.value.trim().toLowerCase();
+                }
+                if (window.CustomerValidation) {
+                    const result = window.CustomerValidation.validateCustomerFormFields({
+                        nameInput: customerName,
+                        nameErrorEl: customerNameError,
+                        phoneInput: phone,
+                        phoneErrorEl: phoneError
+                    });
+                    if (!result.valid) {
+                        event.preventDefault();
+                        if (result.firstInvalidInput) {
+                            result.firstInvalidInput.focus();
+                        }
+                        return;
+                    }
                 }
             });
         }

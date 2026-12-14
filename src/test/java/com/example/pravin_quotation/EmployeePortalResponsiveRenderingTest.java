@@ -77,7 +77,7 @@ public class EmployeePortalResponsiveRenderingTest {
             return userRepository.save(u);
         });
 
-        customer = customerRepository.findByPhone("9876543210").orElseGet(() -> {
+        customer = customerRepository.findByPhone("9876543210").stream().findFirst().orElseGet(() -> {
             Customer c = new Customer();
             c.setName("Ramesh Kumar");
             c.setPhone("9876543210");

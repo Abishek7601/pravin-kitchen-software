@@ -30,6 +30,7 @@ import com.example.pravin_quotation.repository.PricingRepository;
 import com.example.pravin_quotation.repository.QuotationRepository;
 import com.example.pravin_quotation.repository.UserRepository;
 import com.example.pravin_quotation.repository.WorkCategoryRepository;
+import com.example.pravin_quotation.util.CustomerValidationUtils;
 import com.example.pravin_quotation.util.PaginationUtils;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -932,6 +933,7 @@ public class EmployeeQuotationController {
                 resp.put("redirectUrl", redirectUrl);
                 resp.put("quotationId", quotation.getId());
                 resp.put("parentId", quotation.getParent() != null ? quotation.getParent().getId() : redirectId);
+                resp.put("customerId", quotation.getCustomer() != null ? quotation.getCustomer().getId() : null);
                 resp.put("quotationNumber", quotation.getQuotationNumber());
                 return ResponseEntity.ok(resp);
             }
@@ -1020,6 +1022,7 @@ public class EmployeeQuotationController {
             resp.put("success", true);
             resp.put("quotationId", quotation.getId());
             resp.put("parentId", quotation.getParent() != null ? quotation.getParent().getId() : null);
+            resp.put("customerId", quotation.getCustomer() != null ? quotation.getCustomer().getId() : null);
             resp.put("quotationNumber", quotation.getQuotationNumber());
             resp.put("status", quotation.getStatus() != null ? quotation.getStatus().name() : "PENDING");
             return ResponseEntity.ok(resp);
@@ -1422,6 +1425,34 @@ public class EmployeeQuotationController {
 
 
     // ============================================================
+    public String saveQuotation(
+            Long customerId,
+            String customerName,
+            String phone,
+            String email,
+            String address,
+            String quotationDate,
+            PricingMode pricingMode,
+            Long divisionId,
+            String customerRequirements,
+            String notes,
+            Authentication authentication) {
+        return saveQuotation(
+                customerId,
+                customerName,
+                phone,
+                email,
+                address,
+                quotationDate,
+                pricingMode,
+                divisionId,
+                customerRequirements,
+                notes,
+                authentication,
+                new org.springframework.web.servlet.mvc.support.RedirectAttributesModelMap()
+        );
+    }
+
     @PostMapping("/save")
     public String saveQuotation(
 
@@ -1455,8 +1486,41 @@ public class EmployeeQuotationController {
             @RequestParam(required = false)
             String notes,
 
-            Authentication authentication
+            Authentication authentication,
+            RedirectAttributes redirectAttributes
     ) {
+        try {
+            return saveQuotationInternal(
+                    customerId,
+                    customerName,
+                    phone,
+                    email,
+                    address,
+                    quotationDate,
+                    pricingMode,
+                    divisionId,
+                    customerRequirements,
+                    notes,
+                    authentication
+            );
+        } catch (IllegalArgumentException ex) {
+            redirectAttributes.addFlashAttribute("errorMessage", ex.getMessage());
+            return "redirect:/employee/quotations/new";
+        }
+    }
+
+    private String saveQuotationInternal(
+            Long customerId,
+            String customerName,
+            String phone,
+            String email,
+            String address,
+            String quotationDate,
+            PricingMode pricingMode,
+            Long divisionId,
+            String customerRequirements,
+            String notes,
+            Authentication authentication) {
 
         User employee =
                 getLoggedInEmployee(authentication);
@@ -1476,12 +1540,12 @@ public class EmployeeQuotationController {
                 throw new org.springframework.security.access.AccessDeniedException("Unauthorized branch customer access");
             }
         } else {
-            String finalCustomerName = (customerName == null || customerName.isBlank()) ? "Draft Customer" : customerName.trim();
-            String finalPhone = (phone == null || phone.isBlank()) ? "0000000000" : phone.trim();
+            String validName = CustomerValidationUtils.validateCustomerName(customerName);
+            String validPhone = CustomerValidationUtils.validateIndianMobileNumber(phone);
             customer = customerService.createOrUpdateForQuotation(
-                    finalCustomerName,
+                    validName,
                     email,
-                    finalPhone,
+                    validPhone,
                     address,
                     employee.getBranch().getId()
             );
@@ -1605,27 +1669,15 @@ public class EmployeeQuotationController {
                 throw new org.springframework.security.access.AccessDeniedException("Unauthorized branch customer access");
             }
             if (customerName != null && !customerName.isBlank()) {
-                customer.setName(com.example.pravin_quotation.util.TitleCaseUtils.toTitleCase(customerName.trim()));
+                String validName = CustomerValidationUtils.validateCustomerName(customerName);
+                customer.setName(com.example.pravin_quotation.util.TitleCaseUtils.toTitleCase(validName));
             }
             if (phone != null && !phone.isBlank()) {
-                String cleanPhone = phone.trim();
-                java.util.Optional<Customer> existingByPhone = customerRepository.findByPhone(cleanPhone);
-                if (existingByPhone.isPresent() && !existingByPhone.get().getId().equals(customer.getId())) {
-                    throw new IllegalArgumentException("Phone number already exists");
-                }
-                customer.setPhone(cleanPhone);
+                customer.setPhone(CustomerValidationUtils.validateIndianMobileNumber(phone));
             }
             if (email != null) {
                 String cleanEmail = email.trim().toLowerCase();
-                if (!cleanEmail.isBlank()) {
-                    java.util.Optional<Customer> existingByEmail = customerRepository.findByEmail(cleanEmail);
-                    if (existingByEmail.isPresent() && !existingByEmail.get().getId().equals(customer.getId())) {
-                        throw new IllegalArgumentException("Email address already exists");
-                    }
-                    customer.setEmail(cleanEmail);
-                } else {
-                    customer.setEmail(null);
-                }
+                customer.setEmail(!cleanEmail.isBlank() ? cleanEmail : null);
             }
             if (address != null) {
                 customer.setAddress(address.isBlank() ? null : com.example.pravin_quotation.util.TitleCaseUtils.toTitleCase(address.trim()));
@@ -1705,22 +1757,11 @@ public class EmployeeQuotationController {
                 if (customer.getBranch() == null || !customer.getBranch().getId().equals(employee.getBranch().getId())) {
                     throw new org.springframework.security.access.AccessDeniedException("Unauthorized branch customer access");
                 }
-                String cleanPhone = phone.trim();
-                java.util.Optional<Customer> existingByPhone = customerRepository.findByPhone(cleanPhone);
-                if (existingByPhone.isPresent() && !existingByPhone.get().getId().equals(customer.getId())) {
-                    throw new IllegalArgumentException("Phone number already exists");
-                }
+                String validName = CustomerValidationUtils.validateCustomerName(customerName);
+                String cleanPhone = CustomerValidationUtils.validateIndianMobileNumber(phone);
                 String cleanEmail = email != null ? email.trim().toLowerCase() : null;
-                if (cleanEmail != null && !cleanEmail.isBlank()) {
-                    java.util.Optional<Customer> existingByEmail = customerRepository.findByEmail(cleanEmail);
-                    if (existingByEmail.isPresent() && !existingByEmail.get().getId().equals(customer.getId())) {
-                        throw new IllegalArgumentException("Email address already exists");
-                    }
-                    customer.setEmail(cleanEmail);
-                } else {
-                    customer.setEmail(null);
-                }
-                customer.setName(com.example.pravin_quotation.util.TitleCaseUtils.toTitleCase(customerName.trim()));
+                customer.setEmail(cleanEmail != null && !cleanEmail.isBlank() ? cleanEmail : null);
+                customer.setName(com.example.pravin_quotation.util.TitleCaseUtils.toTitleCase(validName));
                 customer.setPhone(cleanPhone);
                 customer.setAddress(address != null && !address.isBlank() ? com.example.pravin_quotation.util.TitleCaseUtils.toTitleCase(address.trim()) : null);
                 customer = customerRepository.save(customer);

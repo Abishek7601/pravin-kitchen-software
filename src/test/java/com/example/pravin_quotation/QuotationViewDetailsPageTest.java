@@ -497,4 +497,150 @@ public class QuotationViewDetailsPageTest {
         assertFalse(html.contains("(MIDDLE)"));
         assertFalse(html.contains("(STANDARD)"));
     }
+
+    @Test
+    @DisplayName("Employee and Admin Quotation Details render formula-specific dimensions identically without unused 0.00 values")
+    public void testAdminAndEmployeeDetailsFormulaBasedDimensionsDisplay() {
+        long ts = System.nanoTime();
+        Branch branch = new Branch();
+        branch.setName("DimBranch-" + ts);
+        branch.setActive(true);
+        branch = branchRepository.save(branch);
+
+        User emp = new User();
+        emp.setName("Dim Emp");
+        emp.setEmail("dimemp_" + ts + "@test.com");
+        emp.setPassword("secret");
+        emp.setRole(Role.EMPLOYEE);
+        emp.setBranch(branch);
+        emp.setActive(true);
+        emp = userRepository.save(emp);
+
+        Customer cust = new Customer();
+        cust.setName("Dim Customer");
+        cust.setPhone("9876543210");
+        cust.setBranch(branch);
+        cust.setActive(true);
+        cust = customerRepository.save(cust);
+
+        WorkCategory cat = new WorkCategory();
+        cat.setName("MODULAR KITCHEN");
+        cat.setActive(true);
+        cat.setDisplayOrder(1);
+        cat = workCategoryRepository.save(cat);
+
+        Material matLxW = saveMaterial("MDF BOARD");
+        matLxW.setFormula("L × W");
+        matLxW = materialRepository.save(matLxW);
+
+        Material matLplusWxH = saveMaterial("ENGINEERING WOOD BOX TYPE");
+        matLplusWxH.setFormula("(L + W) × H");
+        matLplusWxH = materialRepository.save(matLplusWxH);
+
+        Material matLxH = saveMaterial("PARTICLE BOARD");
+        matLxH.setFormula("L × H");
+        matLxH = materialRepository.save(matLxH);
+
+        Material matQty = saveMaterial("BASKET");
+        matQty.setMeasurementType(MeasurementType.QUANTITY);
+        matQty = materialRepository.save(matQty);
+
+        Quotation q = new Quotation();
+        q.setQuotationNumber("QT-DIM-" + ts);
+        q.setCustomer(cust);
+        q.setEmployee(emp);
+        q.setBranch(branch);
+        q.setQuotationDate(LocalDate.now());
+        q.setPricingMode(PricingMode.PREMIUM);
+        q.setStatus(QuotationStatus.WORKING);
+        q.setShowSize(true);
+        q.setShowSqft(true);
+        q.setSubtotal(new BigDecimal("5000.00"));
+        q.setGrandTotal(new BigDecimal("5000.00"));
+        q = quotationRepository.save(q);
+
+        QuotationRoom room = new QuotationRoom();
+        room.setQuotation(q);
+        room.setFloor("Ground Floor");
+        room.setRoom("Room 1");
+        room.setActive(true);
+        room.setSubtotal(new BigDecimal("5000.00"));
+        room = quotationRoomRepository.save(room);
+
+        QuotationItem itemLxW = new QuotationItem();
+        itemLxW.setQuotationRoom(room);
+        itemLxW.setWorkCategory(cat);
+        itemLxW.setMaterial(matLxW);
+        itemLxW.setMeasurementType(MeasurementType.SQFT);
+        itemLxW.setFormula("L × W");
+        itemLxW.setLengthValue(new BigDecimal("56.00"));
+        itemLxW.setWidthValue(new BigDecimal("56.00"));
+        itemLxW.setHeightValue(new BigDecimal("0.00"));
+        itemLxW.setCalculatedSqft(new BigDecimal("21.78"));
+        itemLxW.setRate(new BigDecimal("70.00"));
+        itemLxW.setAmount(new BigDecimal("1524.60"));
+        itemLxW.setActive(true);
+        quotationItemRepository.save(itemLxW);
+
+        QuotationItem itemLplusWxH = new QuotationItem();
+        itemLplusWxH.setQuotationRoom(room);
+        itemLplusWxH.setWorkCategory(cat);
+        itemLplusWxH.setMaterial(matLplusWxH);
+        itemLplusWxH.setMeasurementType(MeasurementType.SQFT);
+        itemLplusWxH.setFormula("(L + W) × H");
+        itemLplusWxH.setLengthValue(new BigDecimal("45.00"));
+        itemLplusWxH.setWidthValue(new BigDecimal("45.00"));
+        itemLplusWxH.setHeightValue(new BigDecimal("45.00"));
+        itemLplusWxH.setCalculatedSqft(new BigDecimal("28.13"));
+        itemLplusWxH.setRate(new BigDecimal("1000.00"));
+        itemLplusWxH.setAmount(new BigDecimal("28130.00"));
+        itemLplusWxH.setActive(true);
+        quotationItemRepository.save(itemLplusWxH);
+
+        QuotationItem itemLxH = new QuotationItem();
+        itemLxH.setQuotationRoom(room);
+        itemLxH.setWorkCategory(cat);
+        itemLxH.setMaterial(matLxH);
+        itemLxH.setMeasurementType(MeasurementType.SQFT);
+        itemLxH.setFormula("L × H");
+        itemLxH.setLengthValue(new BigDecimal("56.00"));
+        itemLxH.setWidthValue(new BigDecimal("0.00"));
+        itemLxH.setHeightValue(new BigDecimal("56.00"));
+        itemLxH.setCalculatedSqft(new BigDecimal("21.78"));
+        itemLxH.setRate(new BigDecimal("80.00"));
+        itemLxH.setAmount(new BigDecimal("1742.40"));
+        itemLxH.setActive(true);
+        quotationItemRepository.save(itemLxH);
+
+        QuotationItem itemQty = new QuotationItem();
+        itemQty.setQuotationRoom(room);
+        itemQty.setWorkCategory(cat);
+        itemQty.setMaterial(matQty);
+        itemQty.setMeasurementType(MeasurementType.QUANTITY);
+        itemQty.setQuantity(new BigDecimal("1.00"));
+        itemQty.setRate(new BigDecimal("500.00"));
+        itemQty.setAmount(new BigDecimal("500.00"));
+        itemQty.setActive(true);
+        quotationItemRepository.save(itemQty);
+
+        Model adminModel = new ConcurrentModel();
+        assertEquals("admin/quotation-view", quotationController.viewQuotation(q.getId(), adminModel));
+        String adminHtml = renderTemplate("admin/quotation-view", adminModel);
+
+        Authentication empAuth = new UsernamePasswordAuthenticationToken(
+                emp.getEmail(), "N/A", List.of(new SimpleGrantedAuthority("ROLE_EMPLOYEE")));
+        Model empModel = new ConcurrentModel();
+        assertEquals("employee/quotation-workspace", employeeQuotationController.viewQuotation(q.getId(), empAuth, empModel));
+        String empHtml = renderTemplate("employee/quotation-workspace", empModel);
+
+        for (String html : List.of(adminHtml, empHtml)) {
+            assertTrue(html.contains("L : 56 × W : 56 in."), "Missing L × W formatted dimensions in rendered HTML");
+            assertTrue(html.contains("(L : 45 + W : 45) × H : 45 in."), "Missing (L + W) × H formatted dimensions in rendered HTML");
+            assertTrue(html.contains("L : 56 × H : 56 in."), "Missing L × H formatted dimensions in rendered HTML");
+            assertTrue(html.contains("Qty: 1"), "Missing Qty: 1 for quantity item");
+            assertFalse(html.contains("0.00 in."), "Must never display unused dimensions as 0.00 in.");
+            assertFalse(html.contains("56.00 × 56.00 × 0.00 in."), "Must not render raw 3-dimension 0.00 format");
+            assertFalse(html.contains("56.00 × 0.00 × 56.00 in."), "Must not render raw 3-dimension 0.00 format");
+        }
+    }
 }
