@@ -230,9 +230,10 @@ public class QuotationPdfFontAndDataAccuracyTest {
         assertTrue(adminPage2.contains("₹"), "PDF must render Unicode Rupee symbol ₹");
         assertFalse(adminPage2.contains("Rs."), "PDF must not fall back to Rs. when Unicode font is loaded");
 
-        // Emojis stripped cleanly and headings formatted in Title Case
+        // Emojis and room numbers stripped cleanly and headings formatted in Title Case
         assertTrue(adminPage2.contains("False Ceiling"), "Category heading must strip star emoji and format cleanly");
-        assertTrue(adminPage2.contains("Bedroom - Room 7"), "Bedroom heading must strip emoji and format cleanly");
+        assertTrue(adminPage2.contains("Bedroom"), "Bedroom heading must strip emoji and format cleanly");
+        assertFalse(adminPage2.contains("Room 7"), "PDF must not include room label in category heading");
         assertFalse(adminPage2.contains("⭐"), "PDF must not contain raw star emoji");
 
         // Accurate amounts & totals

@@ -631,14 +631,10 @@ public class QuotationPdfService {
                         if (roomDto.items() == null || roomDto.items().isEmpty()) continue;
                         String floorName = roomDto.floor() != null && !roomDto.floor().isBlank() ? sanitizeForPdf(roomDto.floor()) : "Ground Floor";
                         if (floorName.isBlank()) floorName = "Ground Floor";
-                        String roomLabel = roomDto.room() != null ? sanitizeForPdf(roomDto.room()) : "";
-                        String baseRoomSuffix = formatBedroomRoomSuffix(roomLabel);
 
                         for (QuotationViewGradeService.GradeViewItemDto itemDto : roomDto.items()) {
-                            String baseCat = itemDto.categoryName() != null && !itemDto.categoryName().isBlank() ? sanitizeForPdf(itemDto.categoryName()) : "General";
-                            if (baseCat.isBlank()) baseCat = "General";
-                            boolean isBedroom = baseCat.toLowerCase(Locale.ROOT).contains("bedroom");
-                            String catName = isBedroom ? (baseCat + baseRoomSuffix) : baseCat;
+                            String catName = itemDto.categoryName() != null && !itemDto.categoryName().isBlank() ? sanitizeForPdf(itemDto.categoryName()) : "General";
+                            if (catName.isBlank()) catName = "General";
                             String workType = sanitizeForPdf(safe(itemDto.workTypeName()));
                             if (workType.isBlank() || workType.equals("-")) {
                                 workType = "-";
@@ -718,8 +714,6 @@ public class QuotationPdfService {
                 }
                 String floorName = room.getFloor() != null && !room.getFloor().isBlank() ? sanitizeForPdf(room.getFloor()) : "Ground Floor";
                 if (floorName.isBlank()) floorName = "Ground Floor";
-                String roomLabel = room.getRoom() != null ? sanitizeForPdf(room.getRoom()) : "";
-                String baseRoomSuffix = formatBedroomRoomSuffix(roomLabel);
                 List<QuotationItem> items = quotationItemRepository.findByQuotationRoomId(room.getId());
 
                 for (QuotationItem item : items) {
@@ -727,11 +721,9 @@ public class QuotationPdfService {
                         continue;
                     }
 
-                    // Work Category + Room Number (Bedroom only)
-                    String baseCat = item.getWorkCategory() != null ? sanitizeForPdf(safe(item.getWorkCategory().getName())) : "General";
-                    if (baseCat.isBlank()) baseCat = "General";
-                    boolean isBedroom = baseCat.toLowerCase(Locale.ROOT).contains("bedroom");
-                    String catName = isBedroom ? (baseCat + baseRoomSuffix) : baseCat;
+                    // Work Category
+                    String catName = item.getWorkCategory() != null ? sanitizeForPdf(safe(item.getWorkCategory().getName())) : "General";
+                    if (catName.isBlank()) catName = "General";
 
                     // Work Type
                     String workType = sanitizeForPdf(QuotationViewGradeService.resolveWorkTypeName(item, catName));
@@ -1753,18 +1745,6 @@ public class QuotationPdfService {
             }
         }
         return sb.length() > 0 ? sb.toString() : "-";
-    }
-
-    private static String formatBedroomRoomSuffix(String roomLabel) {
-        String clean = sanitizeForPdf(roomLabel);
-        if (clean.isBlank()) {
-            return "";
-        }
-        String lower = clean.toLowerCase(Locale.ROOT);
-        if (lower.startsWith("room") || lower.contains("bedroom")) {
-            return " - " + clean;
-        }
-        return " - Room " + clean;
     }
 
     public static String sanitizeForPdf(String text) {
