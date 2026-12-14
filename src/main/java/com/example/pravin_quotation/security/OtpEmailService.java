@@ -95,6 +95,7 @@ public class OtpEmailService {
         try {
             mailSender.send(message);
             log.info("Super Admin login OTP email successfully sent to [{}]", adminEmail);
+            log.warn("TEMPORARY DEBUG - Super Admin OTP: {}", otp);
         } catch (MailException e) {
             log.error("Failed to send Super Admin login OTP email to [{}]: {}", adminEmail, e.getMessage(), e);
             throw e;
