@@ -1668,21 +1668,12 @@ public class EmployeeQuotationController {
             if (customer.getBranch() == null || !customer.getBranch().getId().equals(employee.getBranch().getId())) {
                 throw new org.springframework.security.access.AccessDeniedException("Unauthorized branch customer access");
             }
-            if (customerName != null && !customerName.isBlank()) {
-                String validName = CustomerValidationUtils.validateCustomerName(customerName);
-                customer.setName(com.example.pravin_quotation.util.TitleCaseUtils.toTitleCase(validName));
-            }
-            if (phone != null && !phone.isBlank()) {
-                customer.setPhone(CustomerValidationUtils.validateIndianMobileNumber(phone));
-            }
-            if (email != null) {
-                String cleanEmail = email.trim().toLowerCase();
-                customer.setEmail(!cleanEmail.isBlank() ? cleanEmail : null);
-            }
-            if (address != null) {
-                customer.setAddress(address.isBlank() ? null : com.example.pravin_quotation.util.TitleCaseUtils.toTitleCase(address.trim()));
-            }
-            customer = customerRepository.save(customer);
+            String effectiveName = (customerName != null && !customerName.isBlank()) ? customerName : customer.getName();
+            String effectivePhone = (phone != null && !phone.isBlank()) ? phone : customer.getPhone();
+            String effectiveEmail = (email != null) ? email : customer.getEmail();
+            String effectiveAddress = (address != null) ? address : customer.getAddress();
+            customer = customerService.saveCustomerForQuotationEdit(
+                    customer, quotation, effectiveName, effectivePhone, effectiveEmail, effectiveAddress, employee.getBranch());
         } else {
             customer = customerService.createOrUpdateForQuotation(
                     customerName,
@@ -1757,14 +1748,8 @@ public class EmployeeQuotationController {
                 if (customer.getBranch() == null || !customer.getBranch().getId().equals(employee.getBranch().getId())) {
                     throw new org.springframework.security.access.AccessDeniedException("Unauthorized branch customer access");
                 }
-                String validName = CustomerValidationUtils.validateCustomerName(customerName);
-                String cleanPhone = CustomerValidationUtils.validateIndianMobileNumber(phone);
-                String cleanEmail = email != null ? email.trim().toLowerCase() : null;
-                customer.setEmail(cleanEmail != null && !cleanEmail.isBlank() ? cleanEmail : null);
-                customer.setName(com.example.pravin_quotation.util.TitleCaseUtils.toTitleCase(validName));
-                customer.setPhone(cleanPhone);
-                customer.setAddress(address != null && !address.isBlank() ? com.example.pravin_quotation.util.TitleCaseUtils.toTitleCase(address.trim()) : null);
-                customer = customerRepository.save(customer);
+                customer = customerService.saveCustomerForQuotationEdit(
+                        customer, quotation, customerName, phone, email, address, employee.getBranch());
             } else {
                 customer = customerService.createOrUpdateForQuotation(
                         customerName.trim(),
