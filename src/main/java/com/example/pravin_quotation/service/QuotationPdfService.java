@@ -136,17 +136,20 @@ public class QuotationPdfService {
         baseBoldWin = tryLoadFont(boldCandidates, BaseFont.WINANSI);
         baseBoldUni = tryLoadFont(boldCandidates, BaseFont.IDENTITY_H);
 
-        if (baseBoldWin == null) baseBoldWin = baseRegularWin;
-        if (baseBoldUni == null) baseBoldUni = baseRegularUni;
+        boolean hasBoldWin = baseBoldWin != null;
+        boolean hasBoldUni = baseBoldUni != null;
+        if (!hasBoldWin) baseBoldWin = baseRegularWin;
+        if (!hasBoldUni) baseBoldUni = baseRegularUni;
 
         if (baseRegularUni != null && baseRegularUni.charExists(0x20B9)) {
-            BaseFont amtFont = baseBoldUni != null ? baseBoldUni : baseRegularUni;
+            BaseFont amtFont = hasBoldUni ? baseBoldUni : baseRegularUni;
+            int amtBoldStyle = hasBoldUni ? Font.NORMAL : Font.BOLD;
             rupeeFont = new Font(baseRegularUni, 9.2f, Font.NORMAL, COLOR_TEXT_DARK);
-            rupeeBoldFont = new Font(amtFont, 9.2f, Font.BOLD, COLOR_TEXT_DARK);
-            rupeeGoldBoldFont = new Font(amtFont, 10.5f, Font.BOLD, COLOR_HEADER_TEXT);
+            rupeeBoldFont = new Font(amtFont, 9.2f, amtBoldStyle, COLOR_TEXT_DARK);
+            rupeeGoldBoldFont = new Font(amtFont, 10.5f, amtBoldStyle, COLOR_HEADER_TEXT);
             hasUnicodeRupee = true;
         } else {
-            rupeeFont = new Font(Font.HELVETICA, 9.5f, Font.BOLD, COLOR_TEXT_DARK);
+            rupeeFont = new Font(Font.HELVETICA, 9.5f, Font.NORMAL, COLOR_TEXT_DARK);
             rupeeBoldFont = new Font(Font.HELVETICA, 9.5f, Font.BOLD, COLOR_TEXT_DARK);
             rupeeGoldBoldFont = new Font(Font.HELVETICA, 10.5f, Font.BOLD, COLOR_HEADER_TEXT);
             hasUnicodeRupee = false;
@@ -167,11 +170,14 @@ public class QuotationPdfService {
         String text = sampleText == null ? "" : sampleText;
         BaseFont win = bold ? baseBoldWin : baseRegularWin;
         BaseFont uni = bold ? baseBoldUni : baseRegularUni;
+        // Bold TTF fonts already have bold glyph outlines; applying Font.BOLD adds a heavy faux-bold stroke.
         if (win != null && canEncodeWinAnsi(win, text)) {
-            return new Font(win, size, bold ? Font.BOLD : Font.NORMAL, color);
+            int style = (bold && win == baseRegularWin) ? Font.BOLD : Font.NORMAL;
+            return new Font(win, size, style, color);
         }
         if (uni != null) {
-            return new Font(uni, size, bold ? Font.BOLD : Font.NORMAL, color);
+            int style = (bold && uni == baseRegularUni) ? Font.BOLD : Font.NORMAL;
+            return new Font(uni, size, style, color);
         }
         return new Font(Font.HELVETICA, size, bold ? Font.BOLD : Font.NORMAL, color);
     }
@@ -919,8 +925,8 @@ public class QuotationPdfService {
                             addBodyCell(sectionTable, it.sqftStr, Element.ALIGN_CENTER, false, true, 1, false);
                         }
                         addBodyCell(sectionTable, it.unitStr, Element.ALIGN_CENTER, false, true, 1, false);
-                        addRupeeCell(sectionTable, rupees(it.price), true, false, false, 2.0f, 6.0f);
-                        addRupeeCell(sectionTable, rupees(it.offerPrice), true, false, false, 4.0f, 4.0f);
+                        addRupeeCell(sectionTable, rupees(it.price), false, false, false, 2.0f, 6.0f);
+                        addRupeeCell(sectionTable, rupees(it.offerPrice), false, false, false, 4.0f, 4.0f);
                     }
 
                     serialNumber++;
@@ -1862,7 +1868,7 @@ public class QuotationPdfService {
 
     private void addSummaryRow(PdfPTable table, String label, String amountText, boolean isBold) {
         String cleanLabel = sanitizeForPdf(safe(label));
-        Font labelFont = pdfFont(9.5f, true, COLOR_TEXT_DARK, cleanLabel);
+        Font labelFont = pdfFont(9.5f, isBold, COLOR_TEXT_DARK, cleanLabel);
         Font valFont = isBold ? rupeeBoldFont : rupeeFont;
 
         int labelColspan = Math.max(1, table.getNumberOfColumns() - 2);
