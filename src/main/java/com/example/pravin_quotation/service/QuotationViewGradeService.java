@@ -245,11 +245,15 @@ public class QuotationViewGradeService {
                     String rateStr = "₹ " + IndianCurrencyFormatter.formatAmount(rate)
                             + (item.getMeasurementType() == MeasurementType.ROLL ? " / roll" : "");
 
-                    BigDecimal itemAmt = item.getOfferPrice() != null && item.getOfferPrice().compareTo(BigDecimal.ZERO) > 0
-                            ? item.getOfferPrice() : (item.getAmount() != null ? item.getAmount() : BigDecimal.ZERO);
-                    String amtStr = "₹ " + IndianCurrencyFormatter.formatAmount(itemAmt);
-                    String offerStr = (item.getOfferPrice() != null && item.getOfferPrice().compareTo(BigDecimal.ZERO) > 0 && item.getAmount() != null && item.getOfferPrice().compareTo(item.getAmount()) < 0)
-                            ? "₹ " + IndianCurrencyFormatter.formatAmount(item.getOfferPrice()) : null;
+                    BigDecimal originalPrice = item.getAmount() != null ? item.getAmount() : BigDecimal.ZERO;
+                    BigDecimal itemOfferPrice = (item.getOfferPrice() != null && item.getOfferPrice().compareTo(BigDecimal.ZERO) > 0)
+                            ? item.getOfferPrice() : originalPrice;
+                    BigDecimal itemAmt = itemOfferPrice;
+                    String amtStr = "₹ " + IndianCurrencyFormatter.formatAmount(originalPrice);
+                    String offerStr = "₹ " + IndianCurrencyFormatter.formatAmount(itemOfferPrice);
+                    String itemImageUrl = (item.getImageUrl() != null && !item.getImageUrl().isBlank())
+                            ? item.getImageUrl()
+                            : (item.getMaterial() != null ? item.getMaterial().getImageUrl() : null);
 
                     roomSubtotal = roomSubtotal.add(itemAmt);
 
@@ -271,7 +275,7 @@ public class QuotationViewGradeService {
                             rateStr,
                             amtStr,
                             offerStr,
-                            item.getImageUrl(),
+                            itemImageUrl,
                             pdfDims
                     ));
                 }
@@ -357,7 +361,9 @@ public class QuotationViewGradeService {
                     BigDecimal itemAmt = BigDecimal.ZERO;
                     BigDecimal originalPrice = BigDecimal.ZERO;
                     BigDecimal itemOfferPrice = BigDecimal.ZERO;
-                    String imageUrl = item.getImageUrl();
+                    String imageUrl = (item.getImageUrl() != null && !item.getImageUrl().isBlank())
+                            ? item.getImageUrl()
+                            : (item.getMaterial() != null ? item.getMaterial().getImageUrl() : null);
 
                     if (isAlreadyTargetGrade) {
                         Material m = item.getMaterial();
