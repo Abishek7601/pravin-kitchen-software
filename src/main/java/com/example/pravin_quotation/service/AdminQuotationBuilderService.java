@@ -830,7 +830,17 @@ public class AdminQuotationBuilderService {
         }
 
         if (parentQuotation != null) {
-            if (customer != null) parentQuotation.setCustomer(customer);
+            if (customer != null) {
+                parentQuotation.setCustomer(customer);
+                if (parentQuotation.getChildQuotations() != null) {
+                    for (Quotation child : parentQuotation.getChildQuotations()) {
+                        if (child != null && (targetQuotation.getId() == null || !child.getId().equals(targetQuotation.getId()))) {
+                            child.setCustomer(customer);
+                            quotationRepository.save(child);
+                        }
+                    }
+                }
+            }
             if (branch != null) parentQuotation.setBranch(branch);
             if (parentQuotation.getEmployee() == null) parentQuotation.setEmployee(loggedInUser);
             if (parentQuotation.getQuotationDate() == null) parentQuotation.setQuotationDate(effectiveQuotationDate);
@@ -845,6 +855,14 @@ public class AdminQuotationBuilderService {
         }
 
         targetQuotation.setCustomer(customer);
+        if (customer != null && targetQuotation.getChildQuotations() != null) {
+            for (Quotation child : targetQuotation.getChildQuotations()) {
+                if (child != null) {
+                    child.setCustomer(customer);
+                    quotationRepository.save(child);
+                }
+            }
+        }
         if (branch != null) targetQuotation.setBranch(branch);
         if (targetQuotation.getEmployee() == null) targetQuotation.setEmployee(loggedInUser);
         targetQuotation.setQuotationDate(effectiveQuotationDate);
@@ -1424,27 +1442,26 @@ public class AdminQuotationBuilderService {
                     }
                 }
 
-                String name = TitleCaseUtils.toTitleCase(
-                        CustomerValidationUtils.validateCustomerName(required(request.name(), "Customer name")));
-                String phone = CustomerValidationUtils.validateIndianMobileNumber(
-                        required(request.phone(), "Phone number"));
-                String email = clean(request.email());
-                String address = TitleCaseUtils.toTitleCase(clean(request.address()));
+                String rawName = required(request.name(), "Customer name");
+                String rawPhone = required(request.phone(), "Phone number");
+                String rawEmail = clean(request.email());
+                String rawAddress = clean(request.address());
 
-                existingCustomer.setName(name);
-                existingCustomer.setPhone(phone);
-                existingCustomer.setEmail(email != null && !email.isBlank() ? email.toLowerCase().trim() : null);
-                existingCustomer.setAddress(address);
-                if (branch != null) {
-                    existingCustomer.setBranch(branch);
-                }
-                existingCustomer.setActive(true);
-
-                return customerRepository.save(existingCustomer);
+                return CustomerService.saveCustomerForQuotationEdit(
+                        customerRepository,
+                        quotationRepository,
+                        existingCustomer,
+                        quotation,
+                        rawName,
+                        rawPhone,
+                        rawEmail,
+                        rawAddress,
+                        branch
+                );
             }
         }
 
-        // Case 2: Existing Customer by ID for new quotation (reusing profile without mutating)
+        // Case 2: Existing Customer by ID for new quotation
         if (request.id() != null) {
             Customer existingCustomer = customerRepository.findById(request.id())
                     .orElseThrow(() -> new IllegalArgumentException("Selected customer not found."));
@@ -1454,6 +1471,27 @@ public class AdminQuotationBuilderService {
                 if (existingCustomer.getBranch() == null
                         || !existingCustomer.getBranch().getId().equals(loggedInUser.getBranch().getId())) {
                     throw new AccessDeniedException("Unauthorized: Customer does not belong to your assigned branch.");
+                }
+            }
+
+            if (request.name() != null && !request.name().isBlank() && request.phone() != null && !request.phone().isBlank()) {
+                String normalizedName = TitleCaseUtils.toTitleCase(
+                        CustomerValidationUtils.validateCustomerName(request.name().trim()));
+                String normalizedPhone = CustomerValidationUtils.validateIndianMobileNumber(request.phone().trim());
+                String rawEmail = clean(request.email());
+                String normalizedEmail = (rawEmail != null && !rawEmail.isBlank()) ? rawEmail.toLowerCase().trim() : null;
+                String rawAddress = clean(request.address());
+                String normalizedAddress = (rawAddress != null && !rawAddress.isBlank()) ? TitleCaseUtils.toTitleCase(rawAddress) : null;
+
+                if (CustomerService.customerDetailsDiffer(existingCustomer, normalizedName, normalizedPhone, normalizedEmail, normalizedAddress)) {
+                    Customer newCustomer = new Customer();
+                    newCustomer.setName(normalizedName);
+                    newCustomer.setPhone(normalizedPhone);
+                    newCustomer.setEmail(normalizedEmail);
+                    newCustomer.setAddress(normalizedAddress);
+                    newCustomer.setBranch(branch != null ? branch : existingCustomer.getBranch());
+                    newCustomer.setActive(true);
+                    return customerRepository.save(newCustomer);
                 }
             }
             return existingCustomer;
