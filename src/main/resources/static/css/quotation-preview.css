@@ -1297,6 +1297,7 @@ a {
     body {
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
+        font-size: 9pt;
     }
 
     .preview-page {
@@ -1313,6 +1314,7 @@ a {
     .quotation-document {
         width: 100%;
         max-width: none;
+        font-size: 9pt;
 
         margin: 0;
 
@@ -1355,25 +1357,25 @@ a {
 
         min-width: 0 !important;
 
-        font-size: 9px;
+        font-size: 8.5px;
     }
 
     .items-table th {
-        font-size: 8px;
+        font-size: 7.5px;
         padding: 7px 5px;
     }
 
     .items-table td {
-        font-size: 9px;
+        font-size: 8.5px;
         padding: 8px 5px;
     }
 
     .items-table td strong {
-        font-size: 9px;
+        font-size: 8.5px;
     }
 
     .items-table td small {
-        font-size: 8px;
+        font-size: 7.5px;
     }
 
     .room-total {
@@ -1381,7 +1383,7 @@ a {
     }
 
     .room-total > span {
-        font-size: 9px;
+        font-size: 8.5px;
     }
 
     .room-total strong {
@@ -1393,7 +1395,7 @@ a {
     }
 
     .company-info p {
-        font-size: 9px;
+        font-size: 8.5px;
     }
 
     .quotation-title strong {
@@ -1402,7 +1404,7 @@ a {
 
     .quotation-title small,
     .quotation-title span {
-        font-size: 8px;
+        font-size: 7.5px;
     }
 
     .info-box {
@@ -1411,7 +1413,7 @@ a {
 
     .info-row span,
     .info-row strong {
-        font-size: 9px;
+        font-size: 8.5px;
     }
 
     .section-heading h2 {
@@ -1419,21 +1421,21 @@ a {
     }
 
     .section-heading span {
-        font-size: 9px;
+        font-size: 8.5px;
     }
 
     .notes-box,
     .notes-section p {
-        font-size: 9px;
+        font-size: 8.5px;
     }
 
     .amount-row {
-        font-size: 9px;
+        font-size: 8.5px;
         padding: 5px 0;
     }
 
     .amount-row strong {
-        font-size: 9px;
+        font-size: 8.5px;
     }
 
     .grand-total span {
@@ -1445,7 +1447,7 @@ a {
     }
 
     .terms-section li {
-        font-size: 9px;
+        font-size: 8.5px;
         line-height: 1.5;
     }
 
@@ -1455,7 +1457,7 @@ a {
 
     .quotation-footer p,
     .signature-box span {
-        font-size: 8px;
+        font-size: 7.5px;
     }
 
     .signature-box span {
