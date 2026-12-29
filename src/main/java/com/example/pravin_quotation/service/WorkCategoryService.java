@@ -551,6 +551,182 @@ public class WorkCategoryService {
         return emoji.length() > 0 ? emoji.toString().trim() : null;
     }
 
+    /**
+     * Resolves a category's display emoji from its stored icon, leading name emoji, or category name keywords.
+     */
+    public static String resolveCategoryEmoji(String categoryName, String storedIcon) {
+        if (storedIcon != null && !storedIcon.isBlank()) {
+            String trimmed = storedIcon.trim();
+            if (!"⌂".equals(trimmed) && !"?".equals(trimmed) && !"📋".equals(trimmed) && !"📁".equals(trimmed)) {
+                return trimmed;
+            }
+        }
+        String leading = extractLeadingEmoji(categoryName);
+        if (leading != null && !leading.isBlank()) {
+            return leading;
+        }
+        String lower = categoryName != null ? categoryName.toLowerCase(java.util.Locale.ROOT) : "";
+        if (lower.contains("kitchen") || lower.contains("cook")) {
+            return "🍳";
+        }
+        if (lower.contains("bedroom") || lower.contains("bed") || lower.contains("cot")) {
+            return "🛏️";
+        }
+        if (lower.contains("foyer") || lower.contains("entrance")) {
+            return "🏠";
+        }
+        if (lower.contains("ceiling") || lower.contains("false ceiling") || lower.contains("light")) {
+            return "💡";
+        }
+        if (lower.contains("wall panel") || lower.contains("panel") || lower.contains("brick") || lower.contains("masonry")) {
+            return "🧱";
+        }
+        if (lower.contains("wallpaper") || lower.contains("window") || lower.contains("glass")) {
+            return "🪟";
+        }
+        if (lower.contains("accessor") || lower.contains("hardware") || lower.contains("fitting")) {
+            return "💎";
+        }
+        if (lower.contains("pooja") || lower.contains("temple")) {
+            return "🛕";
+        }
+        if (lower.contains("living") || lower.contains("hall") || lower.contains("lounge")) {
+            return "🛋️";
+        }
+        if (lower.contains("dining")) {
+            return "🍽️";
+        }
+        if (lower.contains("bath") || lower.contains("wash") || lower.contains("toilet")) {
+            return "🚿";
+        }
+        if (lower.contains("wardrobe") || lower.contains("closet")) {
+            return "🚪";
+        }
+        if (lower.contains("study") || lower.contains("office") || lower.contains("library")) {
+            return "📚";
+        }
+        if (lower.contains("balcony") || lower.contains("garden") || lower.contains("terrace")) {
+            return "🌿";
+        }
+        return "🏠";
+    }
+
+    /**
+     * Removes any leading emoji prefix from a category name so numbering and deduplication stay clean.
+     */
+    public static String stripLeadingCategoryEmoji(String categoryName) {
+        if (categoryName == null || categoryName.isBlank()) {
+            return "GENERAL";
+        }
+        String trimmed = categoryName.trim();
+        String leading = extractLeadingEmoji(trimmed);
+        while (leading != null && !leading.isBlank() && trimmed.startsWith(leading)) {
+            trimmed = trimmed.substring(leading.length()).trim();
+            leading = extractLeadingEmoji(trimmed);
+        }
+        return trimmed.isBlank() ? "GENERAL" : trimmed;
+    }
+
+    /**
+     * Identifies the Accessories category using the WorkCategory entity name/type consistently.
+     */
+    public static boolean isAccessoriesCategory(WorkCategory category) {
+        return category != null && isAccessoriesCategoryName(category.getName());
+    }
+
+    /**
+     * Identifies whether a category name corresponds to Accessories (e.g. "ACCESSORIES", "💎 ACCESSORIES").
+     */
+    public static boolean isAccessoriesCategoryName(String categoryName) {
+        if (categoryName == null || categoryName.isBlank()) {
+            return false;
+        }
+        String clean = stripLeadingCategoryEmoji(categoryName).trim().toUpperCase(java.util.Locale.ROOT);
+        return "ACCESSORIES".equals(clean) || "ACCESSORY".equals(clean);
+    }
+
+    /**
+     * Identifies whether a quotation item belongs to the Accessories category.
+     */
+    public static boolean isAccessoriesItem(com.example.pravin_quotation.model.QuotationItem item) {
+        if (item == null) {
+            return false;
+        }
+        WorkCategory wc = item.getWorkCategory();
+        if (wc == null && item.getDivision() != null) {
+            wc = item.getDivision().getWorkCategory();
+        }
+        if (wc == null && item.getMaterial() != null && item.getMaterial().getDivision() != null) {
+            wc = item.getMaterial().getDivision().getWorkCategory();
+        }
+        return isAccessoriesCategory(wc);
+    }
+
+    /**
+     * Stably reorders quotation items so non-Accessories categories preserve their order first
+     * and Accessories items always appear last.
+     */
+    public static List<com.example.pravin_quotation.model.QuotationItem> sortItemsWithAccessoriesLast(
+            List<com.example.pravin_quotation.model.QuotationItem> items) {
+        if (items == null || items.size() <= 1) {
+            return items != null ? new ArrayList<>(items) : new ArrayList<>();
+        }
+        List<com.example.pravin_quotation.model.QuotationItem> regular = new ArrayList<>(items.size());
+        List<com.example.pravin_quotation.model.QuotationItem> accessories = new ArrayList<>();
+        for (com.example.pravin_quotation.model.QuotationItem item : items) {
+            if (isAccessoriesItem(item)) {
+                accessories.add(item);
+            } else {
+                regular.add(item);
+            }
+        }
+        if (accessories.isEmpty()) {
+            return new ArrayList<>(items);
+        }
+        regular.addAll(accessories);
+        return regular;
+    }
+
+    /**
+     * Stably reorders quotation rooms so rooms containing regular categories stay in their saved order
+     * and any Accessories-only rooms appear last.
+     */
+    public static List<com.example.pravin_quotation.model.QuotationRoom> sortRoomsWithAccessoriesOnlyLast(
+            List<com.example.pravin_quotation.model.QuotationRoom> rooms,
+            java.util.function.Function<com.example.pravin_quotation.model.QuotationRoom, List<com.example.pravin_quotation.model.QuotationItem>> itemsLoader) {
+        if (rooms == null || rooms.size() <= 1 || itemsLoader == null) {
+            return rooms != null ? new ArrayList<>(rooms) : new ArrayList<>();
+        }
+        List<com.example.pravin_quotation.model.QuotationRoom> regularRooms = new ArrayList<>(rooms.size());
+        List<com.example.pravin_quotation.model.QuotationRoom> accessoriesOnlyRooms = new ArrayList<>();
+        for (com.example.pravin_quotation.model.QuotationRoom room : rooms) {
+            List<com.example.pravin_quotation.model.QuotationItem> rItems = itemsLoader.apply(room);
+            boolean hasActiveItem = false;
+            boolean allAccessories = true;
+            if (rItems != null) {
+                for (com.example.pravin_quotation.model.QuotationItem it : rItems) {
+                    if (it != null && !Boolean.FALSE.equals(it.getActive())) {
+                        hasActiveItem = true;
+                        if (!isAccessoriesItem(it)) {
+                            allAccessories = false;
+                            break;
+                        }
+                    }
+                }
+            }
+            if (hasActiveItem && allAccessories) {
+                accessoriesOnlyRooms.add(room);
+            } else {
+                regularRooms.add(room);
+            }
+        }
+        if (accessoriesOnlyRooms.isEmpty()) {
+            return new ArrayList<>(rooms);
+        }
+        regularRooms.addAll(accessoriesOnlyRooms);
+        return regularRooms;
+    }
+
     public static String resolveWorkTypeEmoji(String name, String fallbackCategoryEmoji) {
         if (name == null || name.isBlank()) {
             return (fallbackCategoryEmoji != null && !fallbackCategoryEmoji.isBlank() && !"?".equals(fallbackCategoryEmoji)) ? fallbackCategoryEmoji : "📋";

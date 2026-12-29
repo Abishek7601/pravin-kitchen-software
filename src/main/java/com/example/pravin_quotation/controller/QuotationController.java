@@ -39,10 +39,16 @@ public class QuotationController {
     private final QuotationCalculationService quotationCalculationService;
     private final WhatsAppService whatsAppService;
     private QuotationViewGradeService quotationViewGradeService;
+    private QuotationNumberGeneratorService quotationNumberGeneratorService;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setQuotationViewGradeService(QuotationViewGradeService quotationViewGradeService) {
         this.quotationViewGradeService = quotationViewGradeService;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setQuotationNumberGeneratorService(QuotationNumberGeneratorService quotationNumberGeneratorService) {
+        this.quotationNumberGeneratorService = quotationNumberGeneratorService;
     }
 
 
@@ -146,7 +152,7 @@ public class QuotationController {
 
     @PostMapping("/save")
     public String saveQuotation(
-            @RequestParam String quotationNumber,
+            @RequestParam(required = false) String quotationNumber,
             @RequestParam Long customerId,
             @RequestParam Long employeeId,
             @RequestParam Long branchId,
@@ -170,10 +176,13 @@ public class QuotationController {
                 );
             }
 
+            String generatedNumber = quotationNumberGeneratorService != null
+                    ? quotationNumberGeneratorService.generateNextQuotationNumber()
+                    : null;
 
             Quotation quotation =
                     quotationService.create(
-                            quotationNumber,
+                            generatedNumber,
                             customerId,
                             employeeId,
                             branchId,

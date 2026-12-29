@@ -19,6 +19,13 @@ public class QuotationRoomService {
     private final QuotationWorkflowService quotationWorkflowService;
     private final QuotationRepository quotationRepository;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.example.pravin_quotation.repository.QuotationItemRepository quotationItemRepository;
+
+    public void setQuotationItemRepository(com.example.pravin_quotation.repository.QuotationItemRepository quotationItemRepository) {
+        this.quotationItemRepository = quotationItemRepository;
+    }
+
     public QuotationRoomService(
             QuotationRoomRepository quotationRoomRepository,
             QuotationWorkflowService quotationWorkflowService,
@@ -75,10 +82,17 @@ public class QuotationRoomService {
             );
         }
 
-        return quotationRoomRepository
+        List<QuotationRoom> rooms = quotationRoomRepository
                 .findByQuotationIdOrderByIdAsc(
                         quotationId
                 );
+        if (quotationItemRepository == null) {
+            return rooms;
+        }
+        return WorkCategoryService.sortRoomsWithAccessoriesOnlyLast(
+                rooms,
+                r -> quotationItemRepository.findByQuotationRoomIdOrderByIdAsc(r.getId())
+        );
     }
 
 
@@ -96,10 +110,17 @@ public class QuotationRoomService {
             );
         }
 
-        return quotationRoomRepository
+        List<QuotationRoom> rooms = quotationRoomRepository
                 .findByQuotationIdAndActiveTrueOrderByIdAsc(
                         quotationId
                 );
+        if (quotationItemRepository == null) {
+            return rooms;
+        }
+        return WorkCategoryService.sortRoomsWithAccessoriesOnlyLast(
+                rooms,
+                r -> quotationItemRepository.findByQuotationRoomIdAndActiveTrueOrderByIdAsc(r.getId())
+        );
     }
 
 

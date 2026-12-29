@@ -69,10 +69,12 @@ public class QuotationItemService {
             );
         }
 
-        return quotationItemRepository
-                .findByQuotationRoomIdOrderByIdAsc(
-                        quotationRoomId
-                );
+        return WorkCategoryService.sortItemsWithAccessoriesLast(
+                quotationItemRepository
+                        .findByQuotationRoomIdOrderByIdAsc(
+                                quotationRoomId
+                        )
+        );
     }
 
 
@@ -90,10 +92,12 @@ public class QuotationItemService {
             );
         }
 
-        return quotationItemRepository
-                .findByQuotationRoomIdAndActiveTrueOrderByIdAsc(
-                        quotationRoomId
-                );
+        return WorkCategoryService.sortItemsWithAccessoriesLast(
+                quotationItemRepository
+                        .findByQuotationRoomIdAndActiveTrueOrderByIdAsc(
+                                quotationRoomId
+                        )
+        );
     }
 
 
