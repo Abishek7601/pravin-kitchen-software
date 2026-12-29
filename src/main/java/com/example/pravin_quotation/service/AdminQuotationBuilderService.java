@@ -78,6 +78,13 @@ public class AdminQuotationBuilderService {
         this.quotationCalculationService = quotationCalculationService;
     }
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private QuotationNumberGeneratorService quotationNumberGeneratorService;
+
+    public void setQuotationNumberGeneratorService(QuotationNumberGeneratorService quotationNumberGeneratorService) {
+        this.quotationNumberGeneratorService = quotationNumberGeneratorService;
+    }
+
     public AdminQuotationBuilderService(
             QuotationRepository quotationRepository,
             CustomerRepository customerRepository,
@@ -1483,26 +1490,25 @@ public class AdminQuotationBuilderService {
     // =========================================================
 
     private String nextQuotationNumber() {
-
-        long next =
-                quotationRepository.count() + 1;
-
-        String number;
-
+        if (quotationNumberGeneratorService != null) {
+            return quotationNumberGeneratorService.generateNextQuotationNumber();
+        }
+        long max = 0L;
+        List<String> all = quotationRepository.findAllQuotationNumbers();
+        if (all != null) {
+            for (String n : all) {
+                Long parsed = QuotationNumberGeneratorService.extractSequenceValue(n);
+                if (parsed != null && parsed > max) {
+                    max = parsed;
+                }
+            }
+        }
+        long next = max + 1L;
+        String candidate;
         do {
-
-            number =
-                    String.format(
-                            "QT-%05d",
-                            next++
-                    );
-
-        } while (
-                quotationRepository
-                        .existsByQuotationNumber(number)
-        );
-
-        return number;
+            candidate = QuotationNumberGeneratorService.formatQuotationNumber(next++);
+        } while (quotationRepository.existsByQuotationNumber(candidate));
+        return candidate;
     }
 
     // =========================================================

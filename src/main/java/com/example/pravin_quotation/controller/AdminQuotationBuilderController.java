@@ -75,6 +75,13 @@ public class AdminQuotationBuilderController {
         this.quotationCalculationService = quotationCalculationService;
     }
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.example.pravin_quotation.service.QuotationNumberGeneratorService quotationNumberGeneratorService;
+
+    public void setQuotationNumberGeneratorService(com.example.pravin_quotation.service.QuotationNumberGeneratorService quotationNumberGeneratorService) {
+        this.quotationNumberGeneratorService = quotationNumberGeneratorService;
+    }
+
     @GetMapping({"/builder", "/builder/{quotationId:[0-9]+}"})
     public String builder(
             @PathVariable(required = false) Long quotationId,
@@ -108,6 +115,17 @@ public class AdminQuotationBuilderController {
         model.addAttribute("parentId", parentId != null ? parentId : "");
         model.addAttribute("targetGrade", grade != null ? grade.toUpperCase() : "");
         model.addAttribute("selectedBranchId", branchId != null ? branchId : "");
+        String previewNo = null;
+        Long existingLookupId = effectiveQuotationId != null ? effectiveQuotationId : parentId;
+        if (existingLookupId != null) {
+            previewNo = quotationRepository.findById(existingLookupId)
+                    .map(Quotation::getQuotationNumber)
+                    .orElse(null);
+        }
+        if ((previewNo == null || previewNo.isBlank()) && quotationNumberGeneratorService != null) {
+            previewNo = quotationNumberGeneratorService.previewNextQuotationNumber();
+        }
+        model.addAttribute("nextQuotationNumber", previewNo != null ? previewNo : "AUTO");
         return "admin/quotation-builder";
     }
 
@@ -631,6 +649,11 @@ public class AdminQuotationBuilderController {
             }
         }
 
+        rooms = com.example.pravin_quotation.service.WorkCategoryService.sortRoomsWithAccessoriesOnlyLast(
+                rooms,
+                r -> quotationItemRepository.findByQuotationRoomIdAndActiveTrueOrderByIdAsc(r.getId())
+        );
+
         Map<String, Map<String, Object>> consolidatedRooms = new LinkedHashMap<>();
         for (QuotationRoom room : rooms) {
             String floor = room.getFloor() != null ? room.getFloor().trim() : "Ground Floor";
@@ -649,7 +672,9 @@ public class AdminQuotationBuilderController {
             @SuppressWarnings("unchecked")
             List<Map<String, Object>> itemList = (List<Map<String, Object>>) rMap.get("items");
 
-            List<QuotationItem> items = quotationItemRepository.findByQuotationRoomIdAndActiveTrueOrderByIdAsc(room.getId());
+            List<QuotationItem> items = com.example.pravin_quotation.service.WorkCategoryService.sortItemsWithAccessoriesLast(
+                    quotationItemRepository.findByQuotationRoomIdAndActiveTrueOrderByIdAsc(room.getId())
+            );
             for (QuotationItem item : items) {
                     Map<String, Object> iMap = new LinkedHashMap<>();
                     Long catId = item.getWorkCategory() != null ? item.getWorkCategory().getId()

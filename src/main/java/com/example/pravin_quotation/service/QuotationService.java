@@ -44,6 +44,7 @@ public class QuotationService {
     private final QuotationWorkflowRepository quotationWorkflowRepository;
     private final QuotationCommunicationRepository quotationCommunicationRepository;
     private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
+    private QuotationNumberGeneratorService quotationNumberGeneratorService;
 
     @jakarta.persistence.PersistenceContext
     private jakarta.persistence.EntityManager entityManager;
@@ -55,6 +56,11 @@ public class QuotationService {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setJdbcTemplate(org.springframework.jdbc.core.JdbcTemplate jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setQuotationNumberGeneratorService(QuotationNumberGeneratorService quotationNumberGeneratorService) {
+        this.quotationNumberGeneratorService = quotationNumberGeneratorService;
     }
 
     public QuotationService(
@@ -422,6 +428,11 @@ public class QuotationService {
 
         String cleanQuotationNumber =
                 cleanText(quotationNumber);
+
+        if ((cleanQuotationNumber == null || cleanQuotationNumber.isBlank())
+                && quotationNumberGeneratorService != null) {
+            cleanQuotationNumber = quotationNumberGeneratorService.generateNextQuotationNumber();
+        }
 
         validateQuotationNumber(
                 cleanQuotationNumber

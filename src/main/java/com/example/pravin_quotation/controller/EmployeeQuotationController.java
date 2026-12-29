@@ -103,9 +103,15 @@ public class EmployeeQuotationController {
     private com.example.pravin_quotation.service.FileUploadService fileUploadService;
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.example.pravin_quotation.service.QuotationViewGradeService quotationViewGradeService;
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.example.pravin_quotation.service.QuotationNumberGeneratorService quotationNumberGeneratorService;
 
     public void setQuotationViewGradeService(com.example.pravin_quotation.service.QuotationViewGradeService quotationViewGradeService) {
         this.quotationViewGradeService = quotationViewGradeService;
+    }
+
+    public void setQuotationNumberGeneratorService(com.example.pravin_quotation.service.QuotationNumberGeneratorService quotationNumberGeneratorService) {
+        this.quotationNumberGeneratorService = quotationNumberGeneratorService;
     }
 
 
@@ -467,7 +473,14 @@ public class EmployeeQuotationController {
         Long effectiveBranchId = (employee.getBranch() != null) ? employee.getBranch().getId() : branchId;
 
         Quotation quotation = new Quotation();
-        quotation.setQuotationNumber(previewQuotationNumber());
+        String existingNumber = null;
+        Long existingLookupId = effectiveQuotationId != null ? effectiveQuotationId : parentId;
+        if (existingLookupId != null) {
+            existingNumber = quotationRepository.findById(existingLookupId)
+                    .map(Quotation::getQuotationNumber)
+                    .orElse(null);
+        }
+        quotation.setQuotationNumber(existingNumber != null ? existingNumber : previewQuotationNumber());
         quotation.setQuotationDate(LocalDate.now());
         PricingMode defaultGrade = PricingMode.values().length > 0 ? PricingMode.values()[0] : PricingMode.PREMIUM;
         quotation.setPricingMode(defaultGrade);
@@ -4548,57 +4561,46 @@ public class EmployeeQuotationController {
     // ============================================================
 
     private String generateQuotationNumber() {
-
-        long next =
-                quotationRepository.count() + 1;
-
+        if (quotationNumberGeneratorService != null) {
+            return quotationNumberGeneratorService.generateNextQuotationNumber();
+        }
+        long max = 0L;
+        List<String> all = quotationRepository.findAllQuotationNumbers();
+        if (all != null) {
+            for (String n : all) {
+                Long parsed = com.example.pravin_quotation.service.QuotationNumberGeneratorService.extractSequenceValue(n);
+                if (parsed != null && parsed > max) {
+                    max = parsed;
+                }
+            }
+        }
+        long next = max + 1L;
         String candidate;
-
         do {
-
-            candidate =
-                    String.format(
-                            "QT-%05d",
-                            next
-                    );
-
-            next++;
-
-        } while (
-                quotationRepository
-                        .existsByQuotationNumber(
-                                candidate
-                        )
-        );
-
+            candidate = com.example.pravin_quotation.service.QuotationNumberGeneratorService.formatQuotationNumber(next++);
+        } while (quotationRepository.existsByQuotationNumber(candidate));
         return candidate;
     }
 
-
     private String previewQuotationNumber() {
-
-        long next =
-                quotationRepository.count() + 1;
-
+        if (quotationNumberGeneratorService != null) {
+            return quotationNumberGeneratorService.previewNextQuotationNumber();
+        }
+        long max = 0L;
+        List<String> all = quotationRepository.findAllQuotationNumbers();
+        if (all != null) {
+            for (String n : all) {
+                Long parsed = com.example.pravin_quotation.service.QuotationNumberGeneratorService.extractSequenceValue(n);
+                if (parsed != null && parsed > max) {
+                    max = parsed;
+                }
+            }
+        }
+        long next = max + 1L;
         String candidate;
-
         do {
-
-            candidate =
-                    String.format(
-                            "QT-%05d",
-                            next
-                    );
-
-            next++;
-
-        } while (
-                quotationRepository
-                        .existsByQuotationNumber(
-                                candidate
-                        )
-        );
-
+            candidate = com.example.pravin_quotation.service.QuotationNumberGeneratorService.formatQuotationNumber(next++);
+        } while (quotationRepository.existsByQuotationNumber(candidate));
         return candidate;
     }
 }

@@ -66,7 +66,9 @@ public class QuotationViewGradeService {
             String amount,
             String offerPrice,
             String imageUrl,
-            String pdfDimensions
+            String pdfDimensions,
+            String originalAmount,
+            String categoryIcon
     ) {
         public GradeViewItemDto(
                 String sno,
@@ -89,7 +91,58 @@ public class QuotationViewGradeService {
                 String imageUrl
         ) {
             this(sno, floor, room, categoryName, workTypeName, materialName, materialOptionName, materialAvailable,
-                    availabilityMessage, specification, formula, dimensions, sqft, unit, unitRate, amount, offerPrice, imageUrl, dimensions);
+                    availabilityMessage, specification, formula, dimensions, sqft, unit, unitRate, amount, offerPrice, imageUrl, dimensions, amount, null);
+        }
+
+        public GradeViewItemDto(
+                String sno,
+                String floor,
+                String room,
+                String categoryName,
+                String workTypeName,
+                String materialName,
+                String materialOptionName,
+                boolean materialAvailable,
+                String availabilityMessage,
+                String specification,
+                String formula,
+                String dimensions,
+                String sqft,
+                String unit,
+                String unitRate,
+                String amount,
+                String offerPrice,
+                String imageUrl,
+                String pdfDimensions
+        ) {
+            this(sno, floor, room, categoryName, workTypeName, materialName, materialOptionName, materialAvailable,
+                    availabilityMessage, specification, formula, dimensions, sqft, unit, unitRate, amount, offerPrice, imageUrl, pdfDimensions, amount, null);
+        }
+
+        public GradeViewItemDto(
+                String sno,
+                String floor,
+                String room,
+                String categoryName,
+                String workTypeName,
+                String materialName,
+                String materialOptionName,
+                boolean materialAvailable,
+                String availabilityMessage,
+                String specification,
+                String formula,
+                String dimensions,
+                String sqft,
+                String unit,
+                String unitRate,
+                String amount,
+                String offerPrice,
+                String imageUrl,
+                String pdfDimensions,
+                String originalAmount
+        ) {
+            this(sno, floor, room, categoryName, workTypeName, materialName, materialOptionName, materialAvailable,
+                    availabilityMessage, specification, formula, dimensions, sqft, unit, unitRate, amount, offerPrice, imageUrl, pdfDimensions, originalAmount, null);
         }
     }
 
@@ -202,10 +255,15 @@ public class QuotationViewGradeService {
         BigDecimal totalRoomsSubtotal = BigDecimal.ZERO;
 
         if (useChildQuote) {
-            List<QuotationRoom> childRooms = quotationRoomRepository.findByQuotationIdAndActiveTrueOrderByIdAsc(childQuote.getId());
+            List<QuotationRoom> childRooms = WorkCategoryService.sortRoomsWithAccessoriesOnlyLast(
+                    quotationRoomRepository.findByQuotationIdAndActiveTrueOrderByIdAsc(childQuote.getId()),
+                    r -> quotationItemRepository.findByQuotationRoomIdAndActiveTrueOrderByIdAsc(r.getId())
+            );
             int roomIndex = 1;
             for (QuotationRoom room : childRooms) {
-                List<QuotationItem> items = quotationItemRepository.findByQuotationRoomIdAndActiveTrueOrderByIdAsc(room.getId());
+                List<QuotationItem> items = WorkCategoryService.sortItemsWithAccessoriesLast(
+                        quotationItemRepository.findByQuotationRoomIdAndActiveTrueOrderByIdAsc(room.getId())
+                );
                 List<GradeViewItemDto> itemDtos = new ArrayList<>();
                 int itemIndex = 1;
                 BigDecimal roomSubtotal = BigDecimal.ZERO;
@@ -245,13 +303,19 @@ public class QuotationViewGradeService {
                     String rateStr = "₹ " + IndianCurrencyFormatter.formatAmount(rate)
                             + (item.getMeasurementType() == MeasurementType.ROLL ? " / roll" : "");
 
+                    BigDecimal origAmt = item.getAmount() != null ? item.getAmount() : BigDecimal.ZERO;
                     BigDecimal itemAmt = item.getOfferPrice() != null && item.getOfferPrice().compareTo(BigDecimal.ZERO) > 0
-                            ? item.getOfferPrice() : (item.getAmount() != null ? item.getAmount() : BigDecimal.ZERO);
+                            ? item.getOfferPrice() : origAmt;
+                    String origAmtStr = "₹ " + IndianCurrencyFormatter.formatAmount(origAmt);
                     String amtStr = "₹ " + IndianCurrencyFormatter.formatAmount(itemAmt);
                     String offerStr = (item.getOfferPrice() != null && item.getOfferPrice().compareTo(BigDecimal.ZERO) > 0 && item.getAmount() != null && item.getOfferPrice().compareTo(item.getAmount()) < 0)
                             ? "₹ " + IndianCurrencyFormatter.formatAmount(item.getOfferPrice()) : null;
 
                     roomSubtotal = roomSubtotal.add(itemAmt);
+
+                    String catIcon = WorkCategoryService.resolveCategoryEmoji(
+                            item.getWorkCategory() != null ? item.getWorkCategory().getName() : catName,
+                            item.getWorkCategory() != null ? item.getWorkCategory().getIcon() : null);
 
                     itemDtos.add(new GradeViewItemDto(
                             sno,
@@ -272,7 +336,9 @@ public class QuotationViewGradeService {
                             amtStr,
                             offerStr,
                             item.getImageUrl(),
-                            pdfDims
+                            pdfDims,
+                            origAmtStr,
+                            catIcon
                     ));
                 }
 
@@ -293,13 +359,18 @@ public class QuotationViewGradeService {
             Quotation baseQuote = (quotation.getId() != null && !quotationRoomRepository.findByQuotationIdAndActiveTrueOrderByIdAsc(quotation.getId()).isEmpty())
                     ? quotation : parent;
 
-            List<QuotationRoom> baseRooms = quotationRoomRepository.findByQuotationIdAndActiveTrueOrderByIdAsc(baseQuote.getId());
+            List<QuotationRoom> baseRooms = WorkCategoryService.sortRoomsWithAccessoriesOnlyLast(
+                    quotationRoomRepository.findByQuotationIdAndActiveTrueOrderByIdAsc(baseQuote.getId()),
+                    r -> quotationItemRepository.findByQuotationRoomIdAndActiveTrueOrderByIdAsc(r.getId())
+            );
             int roomIndex = 1;
             Map<Long, Integer> divisionItemCounter = new HashMap<>();
 
             for (QuotationRoom room : baseRooms) {
                 divisionItemCounter.clear();
-                List<QuotationItem> items = quotationItemRepository.findByQuotationRoomIdAndActiveTrueOrderByIdAsc(room.getId());
+                List<QuotationItem> items = WorkCategoryService.sortItemsWithAccessoriesLast(
+                        quotationItemRepository.findByQuotationRoomIdAndActiveTrueOrderByIdAsc(room.getId())
+                );
                 List<GradeViewItemDto> itemDtos = new ArrayList<>();
                 int itemIndex = 1;
                 BigDecimal roomSubtotal = BigDecimal.ZERO;
@@ -441,6 +512,10 @@ public class QuotationViewGradeService {
 
                     roomSubtotal = roomSubtotal.add(itemAmt);
 
+                    String catIconElse = WorkCategoryService.resolveCategoryEmoji(
+                            item.getWorkCategory() != null ? item.getWorkCategory().getName() : catName,
+                            item.getWorkCategory() != null ? item.getWorkCategory().getIcon() : null);
+
                     itemDtos.add(new GradeViewItemDto(
                             sno,
                             room.getFloor() != null ? room.getFloor() : "-",
@@ -460,7 +535,9 @@ public class QuotationViewGradeService {
                             amtStr,
                             offerStr,
                             imageUrl,
-                            pdfDims
+                            pdfDims,
+                            amtStr,
+                            catIconElse
                     ));
                 }
 
@@ -737,10 +814,23 @@ public class QuotationViewGradeService {
     }
 
     public static String formatFormulaDimension(String formula, BigDecimal length, BigDecimal width, BigDecimal height) {
-        String norm = CalculationFormula.normalizeFormula(formula);
         String l = formatDim(length);
         String w = formatDim(width);
         String h = formatDim(height);
+
+        if (formula != null && !formula.isBlank()) {
+            java.util.Set<String> vars = com.example.pravin_quotation.util.FormulaEvaluator.detectVariables(
+                    com.example.pravin_quotation.util.FormulaEvaluator.cleanExpression(formula));
+            if (vars.size() == 1) {
+                if (vars.contains("L")) return "L: " + l;
+                if (vars.contains("W")) return "W: " + w;
+                if (vars.contains("H")) return "H: " + h;
+            } else if (vars.size() == 2 && !vars.contains("L") && vars.contains("W") && vars.contains("H")) {
+                return "W: " + w + " × H: " + h;
+            }
+        }
+
+        String norm = CalculationFormula.normalizeFormula(formula);
 
         if (CalculationFormula.FORMULA_L_X_H.equals(norm)) {
             return "L: " + l + " × H: " + h;

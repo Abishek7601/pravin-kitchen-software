@@ -134,14 +134,13 @@
                             type="text"
                             id="quotationNumber"
                             name="quotationNumber"
-                            th:value="${quotation.quotationNumber}"
-                            placeholder="Example: PK-2026-000001"
+                            th:value="${quotation.id != null ? quotation.quotationNumber : nextQuotationNumber}"
+                            placeholder="Auto-generated"
                             maxlength="50"
-                            th:readonly="${quotation.id != null}"
-                            required>
+                            readonly>
 
                     <small>
-                        Unique quotation identification number.
+                        Auto-generated global sequential quotation number (read-only).
                     </small>
 
                 </div>

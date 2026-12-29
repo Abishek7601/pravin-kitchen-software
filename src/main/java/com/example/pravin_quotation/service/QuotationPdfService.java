@@ -18,6 +18,7 @@ import com.lowagie.text.pdf.BaseFont;
 import com.lowagie.text.pdf.PdfContentByte;
 import com.lowagie.text.pdf.PdfImportedPage;
 import com.lowagie.text.pdf.PdfPCell;
+import com.lowagie.text.pdf.PdfPCellEvent;
 import com.lowagie.text.pdf.PdfPTable;
 import com.lowagie.text.pdf.PdfReader;
 import com.lowagie.text.pdf.PdfWriter;
@@ -73,8 +74,21 @@ public class QuotationPdfService {
     private static final Color COLOR_GOLD = new Color(168, 123, 46);        // #A87B2E Warm Gold accent lines & section borders
     private static final Color COLOR_HEADER_TEXT = new Color(245, 207, 83); // #F5CF53 Yellow/Gold header font
     private static final Color COLOR_LIGHT_BG = new Color(248, 250, 250);   // #F8FAFA Summary row fill & terms box
+    private static final Color COLOR_TABLE_HEAD_BG = new Color(238, 244, 243); // #EEF4F3 Light mint-slate table header
+    private static final Color COLOR_TABLE_HEAD_TEXT = new Color(30, 41, 59);  // #1E293B Table header text
+    private static final Color COLOR_FLOOR_BG = new Color(253, 251, 247);      // #FDFBF7 Floor heading & Grand Total bg
+    private static final Color COLOR_FLOOR_BORDER = new Color(134, 152, 146);  // #869892 Crisp floor divider shade
+    private static final Color COLOR_CAT_BG = Color.WHITE;                     // #FFFFFF Category heading bg
+    private static final Color COLOR_ROW_BORDER = new Color(134, 152, 146);    // #869892 Crisp subtle dark green-grey row/col borders
+    private static final Color COLOR_OUTER_BORDER = new Color(102, 122, 116);  // #667A74 Darker subtle green-grey outer & header/subtotal borders
+    private static final Color COLOR_GOLD_ACCENT = new Color(170, 122, 54);    // #AA7A36 Warm gold/brown accent & borders
+    private static final Color COLOR_GRAND_LABEL = new Color(146, 64, 14);     // #92400E Grand Total label brown
+    private static final Color COLOR_SLATE_DARK = new Color(30, 41, 59);       // #1E293B Primary dark slate text
+    private static final Color COLOR_SLATE_MID = new Color(51, 65, 85);        // #334155 Dimension/Sqft slate text
+    private static final Color COLOR_SLATE_MUTED = new Color(100, 116, 139);   // #64748B Serial # muted slate
+    private static final Color COLOR_SUBTOTAL_LABEL = new Color(71, 85, 105);  // #475569 Subtotal label slate
     private static final Color COLOR_ROW_ALT = new Color(245, 247, 247);    // #F5F7F7 Alternate table row fill
-    private static final Color COLOR_BORDER = new Color(226, 230, 230);     // Very light, subtle table grid & cell borders
+    private static final Color COLOR_BORDER = new Color(134, 152, 146);     // Subtle dark green-grey grid & summary borders
     private static final Color COLOR_TEXT_DARK = new Color(25, 25, 25);      // #191919 Crisp main text
     private static final Color COLOR_TEXT_MUTED = new Color(70, 70, 70);     // #464646 Clear charcoal specifications & subtitles
 
@@ -83,11 +97,14 @@ public class QuotationPdfService {
     private static final Pattern SPEC_TITLE_CASE_PATTERN = Pattern.compile("(\\d+)(\\p{L}+)|(\\p{L})(\\p{L}*)");
 
     /*
-     * Fonts for Rupee symbol and typography
+     * Fonts for Rupee symbol, category emojis, and typography
      */
+    private Font rupeeRegularFont;
     private Font rupeeFont;
     private Font rupeeBoldFont;
+    private Font rupeeOfferFont;
     private Font rupeeGoldBoldFont;
+    private Font categoryEmojiFont;
     private boolean hasUnicodeRupee = false;
 
     @org.springframework.beans.factory.annotation.Autowired
@@ -116,15 +133,30 @@ public class QuotationPdfService {
                     BaseFont.IDENTITY_H,
                     BaseFont.EMBEDDED
             );
-            rupeeFont = new Font(rupeeBaseFont, 10.0f, Font.BOLD, COLOR_TEXT_DARK);
-            rupeeBoldFont = new Font(rupeeBaseFont, 10.5f, Font.BOLD, COLOR_TEXT_DARK);
-            rupeeGoldBoldFont = new Font(rupeeBaseFont, 11.5f, Font.BOLD, COLOR_HEADER_TEXT);
+            rupeeRegularFont = new Font(rupeeBaseFont, 9.0f, Font.BOLD, COLOR_SLATE_DARK);
+            rupeeFont = new Font(rupeeBaseFont, 9.2f, Font.BOLD, COLOR_SLATE_DARK);
+            rupeeBoldFont = new Font(rupeeBaseFont, 9.4f, Font.BOLD, COLOR_SLATE_DARK);
+            rupeeOfferFont = new Font(rupeeBaseFont, 9.2f, Font.BOLD, COLOR_GOLD_ACCENT);
+            rupeeGoldBoldFont = new Font(rupeeBaseFont, 10.5f, Font.BOLD, COLOR_HEADER_TEXT);
             hasUnicodeRupee = true;
         } catch (Exception e) {
-            rupeeFont = new Font(Font.HELVETICA, 10.0f, Font.BOLD, COLOR_TEXT_DARK);
-            rupeeBoldFont = new Font(Font.HELVETICA, 10.5f, Font.BOLD, COLOR_TEXT_DARK);
-            rupeeGoldBoldFont = new Font(Font.HELVETICA, 11.5f, Font.BOLD, COLOR_HEADER_TEXT);
+            rupeeRegularFont = new Font(Font.HELVETICA, 9.0f, Font.BOLD, COLOR_SLATE_DARK);
+            rupeeFont = new Font(Font.HELVETICA, 9.2f, Font.BOLD, COLOR_SLATE_DARK);
+            rupeeBoldFont = new Font(Font.HELVETICA, 9.4f, Font.BOLD, COLOR_SLATE_DARK);
+            rupeeOfferFont = new Font(Font.HELVETICA, 9.2f, Font.BOLD, COLOR_GOLD_ACCENT);
+            rupeeGoldBoldFont = new Font(Font.HELVETICA, 10.5f, Font.BOLD, COLOR_HEADER_TEXT);
             hasUnicodeRupee = false;
+        }
+
+        try {
+            BaseFont emojiBaseFont = BaseFont.createFont(
+                    "C:/Windows/Fonts/seguiemj.ttf",
+                    BaseFont.IDENTITY_H,
+                    BaseFont.EMBEDDED
+            );
+            categoryEmojiFont = new Font(emojiBaseFont, 9.6f, Font.NORMAL, COLOR_GOLD_ACCENT);
+        } catch (Exception e) {
+            categoryEmojiFont = null;
         }
     }
 
@@ -407,7 +439,7 @@ public class QuotationPdfService {
         PdfPTable topHeaderTable = new PdfPTable(2);
         topHeaderTable.setWidthPercentage(100);
         topHeaderTable.setWidths(new float[]{48f, 52f});
-        topHeaderTable.setSpacingAfter(6f);
+        topHeaderTable.setSpacingAfter(4f);
 
         // --- LEFT COLUMN: BRAND NAME + ADDRESS ---
         PdfPCell leftCell = new PdfPCell();
@@ -530,48 +562,58 @@ public class QuotationPdfService {
         // ========================================================
         // 2. SECTION TITLE: QUOTE SUMMARY
         // ========================================================
-        Paragraph summaryTitle = new Paragraph("Quote Summary", new Font(Font.HELVETICA, 14.0f, Font.BOLD, COLOR_NAVY));
-        summaryTitle.setSpacingBefore(5f);
-        summaryTitle.setSpacingAfter(5f);
+        Paragraph summaryTitle = new Paragraph("Quote Summary", new Font(Font.HELVETICA, 13.5f, Font.BOLD, COLOR_NAVY));
+        summaryTitle.setSpacingBefore(3f);
+        summaryTitle.setSpacingAfter(4f);
         document.add(summaryTitle);
 
         // ========================================================
-        // 3. QUOTE SUMMARY TABLE (6 to 8 COLUMNS BASED ON TOGGLES)
+        // 3. QUOTE SUMMARY TABLE (5 to 7 COLUMNS BASED ON TOGGLES)
+        //    Columns: #, ROOM, MATERIAL, [SIZE], [SQ.FT], AMOUNT, OFFER PRICE
         // ========================================================
         boolean showSize = quotation.getShowSize() == null || quotation.getShowSize();
         boolean showSqft = quotation.getShowSqft() == null || quotation.getShowSqft();
-        int numColumns = 6 + (showSize ? 1 : 0) + (showSqft ? 1 : 0);
+        int numColumns = 5 + (showSize ? 1 : 0) + (showSqft ? 1 : 0);
         float[] columnWidths;
         if (showSize && showSqft) {
-            // 8 columns: #, Work Type, Materials, Size, Sqft, Unit, Price, Offer Price
-            columnWidths = new float[]{4.0f, 14.5f, 24.5f, 14.5f, 6.5f, 6.0f, 14.5f, 15.5f};
+            // 7 columns: #, ROOM, MATERIAL, SIZE, SQ.FT, AMOUNT, OFFER PRICE
+            columnWidths = new float[]{3.8f, 14.0f, 30.2f, 18.3f, 7.2f, 12.5f, 14.0f};
         } else if (showSize && !showSqft) {
-            // 7 columns: #, Work Type, Materials, Size, Unit, Price, Offer Price
-            columnWidths = new float[]{4.0f, 16.0f, 27.5f, 16.0f, 6.5f, 14.5f, 15.5f};
+            // 6 columns: #, ROOM, MATERIAL, SIZE, AMOUNT, OFFER PRICE
+            columnWidths = new float[]{4.0f, 15.0f, 32.0f, 20.5f, 13.5f, 15.0f};
         } else if (!showSize && showSqft) {
-            // 7 columns: #, Work Type, Materials, Sqft, Unit, Price, Offer Price
-            columnWidths = new float[]{4.0f, 17.0f, 31.0f, 8.0f, 7.0f, 16.0f, 17.0f};
+            // 6 columns: #, ROOM, MATERIAL, SQ.FT, AMOUNT, OFFER PRICE
+            columnWidths = new float[]{4.5f, 17.5f, 38.5f, 9.0f, 14.5f, 16.0f};
         } else {
-            // 6 columns: #, Work Type, Materials, Unit, Price, Offer Price
-            columnWidths = new float[]{4.5f, 19.5f, 36.0f, 7.5f, 16.0f, 16.5f};
+            // 5 columns: #, ROOM, MATERIAL, AMOUNT, OFFER PRICE
+            columnWidths = new float[]{5.0f, 19.5f, 43.0f, 15.5f, 17.0f};
         }
 
-        // --- COLLECT AND GROUP ITEMS BY FLOOR AND CATEGORY ---
-        java.util.Map<String, java.util.Map<String, List<PdfItemData>>> itemsByFloorAndCategory = new java.util.LinkedHashMap<>();
+        boolean isGradeSwitched = (effectiveGrade != null && quotation.getPricingMode() != null && effectiveGrade != quotation.getPricingMode());
+
+        // --- COLLECT ROOMS & GROUP ITEMS BY FLOOR -> ROOM -> CATEGORY ---
+        List<PdfRoomGroup> roomGroups = new ArrayList<>();
         boolean usedGradeService = false;
         QuotationViewGradeService.GradeViewResponse gradeData = null;
 
-        if (quotationViewGradeService != null) {
+        if (isGradeSwitched && quotationViewGradeService != null) {
             try {
                 gradeData = quotationViewGradeService.getGradeViewData(quotation.getId(), gradeForPage);
                 if (gradeData != null && gradeData.success() && gradeData.rooms() != null && !gradeData.rooms().isEmpty()) {
                     usedGradeService = true;
                     for (QuotationViewGradeService.GradeViewRoomDto roomDto : gradeData.rooms()) {
                         if (roomDto.items() == null || roomDto.items().isEmpty()) continue;
-                        String floorName = roomDto.floor() != null && !roomDto.floor().isBlank() ? roomDto.floor() : "Ground Floor";
+                        String floorName = roomDto.floor() != null && !roomDto.floor().isBlank() ? roomDto.floor().trim() : "GROUND FLOOR";
+                        String roomLabel = roomDto.room() != null && !roomDto.room().isBlank() ? roomDto.room().trim() : "Room";
+                        PdfRoomGroup roomGroup = new PdfRoomGroup(floorName, roomLabel);
 
                         for (QuotationViewGradeService.GradeViewItemDto itemDto : roomDto.items()) {
-                            String catName = itemDto.categoryName() != null && !itemDto.categoryName().isBlank() ? itemDto.categoryName() : "General";
+                            String rawCat = itemDto.categoryName() != null && !itemDto.categoryName().isBlank() ? itemDto.categoryName().trim() : "GENERAL";
+                            String catName = WorkCategoryService.stripLeadingCategoryEmoji(rawCat);
+                            String catEmoji = (itemDto.categoryIcon() != null && !itemDto.categoryIcon().isBlank())
+                                    ? itemDto.categoryIcon().trim()
+                                    : WorkCategoryService.resolveCategoryEmoji(rawCat, null);
+                            roomGroup.setCategoryEmoji(catName, catEmoji);
                             String workType = safe(itemDto.workTypeName());
                             if (workType.isBlank() || workType.equals("-")) {
                                 workType = "-";
@@ -596,10 +638,17 @@ public class QuotationPdfService {
                                     spec = spec.substring(1).trim();
                                 }
                             }
-                            String sizeStr = safe(itemDto.pdfDimensions() != null ? itemDto.pdfDimensions() : itemDto.dimensions()).replace("<br>", "\n").replace("<br/>", "\n");
+                            if (!itemDto.materialAvailable() && itemDto.availabilityMessage() != null && !itemDto.availabilityMessage().isBlank()) {
+                                spec = spec.isBlank() ? itemDto.availabilityMessage() : (spec + "\n" + itemDto.availabilityMessage());
+                            }
+
+                            String sizeStr = safe(itemDto.pdfDimensions() != null ? itemDto.pdfDimensions() : itemDto.dimensions())
+                                    .replace("<br>", "\n").replace("<br/>", "\n");
                             String sqftStr = safe(itemDto.sqft());
                             String unitStr = safe(itemDto.unit());
-                            String amtStr = safe(itemDto.amount()).replace("₹", "").replace(",", "").trim();
+                            String amtSource = (itemDto.originalAmount() != null && !itemDto.originalAmount().isBlank())
+                                    ? itemDto.originalAmount() : itemDto.amount();
+                            String amtStr = safe(amtSource).replace("₹", "").replace(",", "").trim();
                             BigDecimal itemAmt = BigDecimal.ZERO;
                             try {
                                 if (!amtStr.isBlank()) itemAmt = new BigDecimal(amtStr);
@@ -624,27 +673,35 @@ public class QuotationPdfService {
                                     itemAmt,
                                     offerAmt
                             );
-                            itemsByFloorAndCategory
-                                    .computeIfAbsent(floorName, k -> new java.util.LinkedHashMap<>())
-                                    .computeIfAbsent(catName, k -> new ArrayList<>())
-                                    .add(itemData);
+                            roomGroup.addItem(catName, itemData);
+                        }
+                        if (!roomGroup.categories.isEmpty()) {
+                            roomGroups.add(roomGroup);
                         }
                     }
                 }
             } catch (Exception e) {
                 log.warn("Error getting grade view data for PDF: {}", e.getMessage());
                 usedGradeService = false;
+                roomGroups.clear();
             }
         }
 
-        List<QuotationRoom> rooms = quotationRoomRepository.findByQuotationId(quotation.getId());
+        List<QuotationRoom> rooms = WorkCategoryService.sortRoomsWithAccessoriesOnlyLast(
+                quotationRoomRepository.findByQuotationId(quotation.getId()),
+                r -> quotationItemRepository.findByQuotationRoomId(r.getId())
+        );
         if (!usedGradeService) {
             for (QuotationRoom room : rooms) {
                 if (!Boolean.TRUE.equals(room.getActive())) {
                     continue;
                 }
-                String floorName = room.getFloor() != null && !room.getFloor().isBlank() ? room.getFloor() : "Ground Floor";
-                List<QuotationItem> items = quotationItemRepository.findByQuotationRoomId(room.getId());
+                String floorName = room.getFloor() != null && !room.getFloor().isBlank() ? room.getFloor().trim() : "GROUND FLOOR";
+                String roomLabel = room.getRoom() != null && !room.getRoom().isBlank() ? room.getRoom().trim() : "Room";
+                PdfRoomGroup roomGroup = new PdfRoomGroup(floorName, roomLabel);
+                List<QuotationItem> items = WorkCategoryService.sortItemsWithAccessoriesLast(
+                        quotationItemRepository.findByQuotationRoomId(room.getId())
+                );
 
                 for (QuotationItem item : items) {
                     if (!Boolean.TRUE.equals(item.getActive())) {
@@ -652,12 +709,17 @@ public class QuotationPdfService {
                     }
 
                     // Work Category
-                    String catName = item.getWorkCategory() != null ? safe(item.getWorkCategory().getName()) : "General";
+                    String rawCatName = item.getWorkCategory() != null ? safe(item.getWorkCategory().getName()) : "GENERAL";
+                    String catName = WorkCategoryService.stripLeadingCategoryEmoji(rawCatName);
+                    String catEmoji = WorkCategoryService.resolveCategoryEmoji(
+                            rawCatName,
+                            item.getWorkCategory() != null ? item.getWorkCategory().getIcon() : null);
+                    roomGroup.setCategoryEmoji(catName, catEmoji);
 
-                    // Work Type
+                    // Work Type (shown in ROOM column)
                     String workType = QuotationViewGradeService.resolveWorkTypeName(item, catName);
 
-                    // Material & Option
+                    // Material & Option (strip grade suffixes cleanly)
                     String rawMatName = item.getMaterial() != null ? safe(item.getMaterial().getName()).trim() : "";
                     String optionName = item.getMaterialOption() != null ? safe(item.getMaterialOption().getName()).trim() : "";
 
@@ -696,13 +758,19 @@ public class QuotationPdfService {
                     String sqftStr;
                     if (isRoll || isSqft) {
                         String itemFormula = resolveItemFormula(item);
-                        sizeStr = QuotationViewGradeService.formatFormulaDimension(itemFormula, item.getLengthValue(), item.getWidthValue(), item.getHeightValue());
+                        if (quotationViewGradeService != null) {
+                            sizeStr = safe(quotationViewGradeService.buildPdfDimensionsString(item, itemFormula))
+                                    .replace("<br>", "\n").replace("<br/>", "\n");
+                        } else {
+                            sizeStr = QuotationViewGradeService.formatFormulaDimension(
+                                    itemFormula, item.getLengthValue(), item.getWidthValue(), item.getHeightValue());
+                        }
                         sqftStr = format(sqft);
                     } else {
                         BigDecimal qty = (item.getQuantity() != null && item.getQuantity().compareTo(BigDecimal.ZERO) > 0)
                                 ? item.getQuantity()
                                 : BigDecimal.ONE;
-                        sizeStr = "QTY: " + qty.stripTrailingZeros().toPlainString();
+                        sizeStr = "Qty: " + qty.stripTrailingZeros().toPlainString();
                         sqftStr = "-";
                     }
 
@@ -751,135 +819,191 @@ public class QuotationPdfService {
                             amount,
                             offerPrice
                     );
-                    itemsByFloorAndCategory
-                            .computeIfAbsent(floorName, k -> new java.util.LinkedHashMap<>())
-                            .computeIfAbsent(catName, k -> new ArrayList<>())
-                            .add(itemData);
+                    roomGroup.addItem(catName, itemData);
+                }
+                if (!roomGroup.categories.isEmpty()) {
+                    roomGroups.add(roomGroup);
                 }
             }
         }
 
-        // --- COLLECT CATEGORY OCCURRENCE COUNTS ACROSS THE ENTIRE QUOTATION ---
+        // Ensure Accessories category always appears last inside every room group, and Accessories-only room groups appear last
+        for (PdfRoomGroup rg : roomGroups) {
+            rg.orderCategoriesWithAccessoriesLast();
+        }
+        roomGroups = sortRoomGroupsWithAccessoriesLast(roomGroups);
+
+        // --- GROUP ROOMS BY FLOOR PRESERVING SAVED FLOOR ORDER ---
+        java.util.Map<String, List<PdfRoomGroup>> roomsByFloor = new java.util.LinkedHashMap<>();
+        for (PdfRoomGroup rg : roomGroups) {
+            String floorKey = rg.floorName.trim().toUpperCase(Locale.ROOT);
+            roomsByFloor.computeIfAbsent(floorKey, k -> new ArrayList<>()).add(rg);
+        }
+
+        // --- COLLECT CATEGORY OCCURRENCE COUNTS & EMOJIS ACROSS THE ENTIRE QUOTATION ---
         java.util.Map<String, Integer> categoryTotalCounts = new java.util.HashMap<>();
-        for (java.util.Map<String, List<PdfItemData>> floorCategories : itemsByFloorAndCategory.values()) {
-            for (String catKey : floorCategories.keySet()) {
+        java.util.Map<String, String> categoryEmojiMap = new java.util.HashMap<>();
+        for (PdfRoomGroup rg : roomGroups) {
+            for (String catKey : rg.categories.keySet()) {
                 String normalizedKey = catKey.trim().toUpperCase(Locale.ROOT);
                 categoryTotalCounts.merge(normalizedKey, 1, Integer::sum);
+                String em = rg.categoryEmojis.get(catKey);
+                if (em != null && !em.isBlank()) {
+                    categoryEmojiMap.putIfAbsent(normalizedKey, em);
+                }
             }
         }
         java.util.Map<String, Integer> categorySequenceTracker = new java.util.HashMap<>();
 
-        // --- RENDER TABLE ROWS: FLOOR -> CATEGORY -> WORK TYPE -> MATERIALS ---
+        // --- RENDER TABLE ROWS: FLOOR -> CATEGORY -> WORK TYPE HEADING -> MATERIAL ROWS ---
         int serialNumber = 1;
         BigDecimal totalOriginalPrice = BigDecimal.ZERO;
         BigDecimal subtotalOfferPrice = BigDecimal.ZERO;
         boolean isFirstTable = true;
 
-        if (itemsByFloorAndCategory.isEmpty()) {
+        if (roomsByFloor.isEmpty()) {
             PdfPTable emptyTable = createSectionTable(numColumns, columnWidths);
             addTableHeaders(emptyTable, showSize, showSqft);
             document.add(emptyTable);
             isFirstTable = false;
         }
 
-        for (java.util.Map.Entry<String, java.util.Map<String, List<PdfItemData>>> floorEntry : itemsByFloorAndCategory.entrySet()) {
-            String floorName = floorEntry.getKey();
+        int lastTableHeaderPage = -1;
+        for (java.util.Map.Entry<String, List<PdfRoomGroup>> floorEntry : roomsByFloor.entrySet()) {
+            List<PdfRoomGroup> floorRooms = floorEntry.getValue();
+            String floorDisplayName = floorRooms.get(0).floorName;
             boolean isFloorStart = true;
+            int lastFloorHeadingPage = -1;
 
-            for (java.util.Map.Entry<String, List<PdfItemData>> catEntry : floorEntry.getValue().entrySet()) {
-                String catName = catEntry.getKey();
-                String normalizedCatKey = catName.trim().toUpperCase(Locale.ROOT);
-                String displayCatName = catName;
-                if (categoryTotalCounts.getOrDefault(normalizedCatKey, 1) > 1) {
-                    int seqNum = categorySequenceTracker.merge(normalizedCatKey, 1, Integer::sum);
-                    displayCatName = catName.trim() + " " + seqNum;
-                }
-                boolean isCategoryStart = true;
-                int lastCategoryHeadingPage = -1;
-
-                // Group items under category by Work Type (preserving insertion order)
-                java.util.Map<String, List<PdfItemData>> workTypeGroups = new java.util.LinkedHashMap<>();
-                for (PdfItemData it : catEntry.getValue()) {
-                    String wt = (it.workType != null && !it.workType.isBlank()) ? it.workType.trim() : "-";
-                    workTypeGroups.computeIfAbsent(wt, k -> new ArrayList<>()).add(it);
-                }
-
-                for (java.util.Map.Entry<String, List<PdfItemData>> wtEntry : workTypeGroups.entrySet()) {
-                    String workTypeName = wtEntry.getKey();
-                    List<PdfItemData> materials = wtEntry.getValue();
-                    int groupSize = materials.size();
-                    String serialStr = String.valueOf(serialNumber);
-                    String formattedWorkType = formatSectionHeading(workTypeName);
-
-                    PdfPTable sectionTable = createSectionTable(numColumns, columnWidths);
-                    if (isFirstTable) {
-                        addTableHeaders(sectionTable, showSize, showSqft);
-                        isFirstTable = false;
+            for (PdfRoomGroup rg : floorRooms) {
+                for (java.util.Map.Entry<String, List<PdfItemData>> catEntry : rg.categories.entrySet()) {
+                    String catName = catEntry.getKey();
+                    String normalizedCatKey = catName.trim().toUpperCase(Locale.ROOT);
+                    String displayCatEmoji = categoryEmojiMap.getOrDefault(
+                            normalizedCatKey,
+                            WorkCategoryService.resolveCategoryEmoji(catName, null));
+                    String displayCatName = catName;
+                    if (categoryTotalCounts.getOrDefault(normalizedCatKey, 1) > 1) {
+                        int seqNum = categorySequenceTracker.merge(normalizedCatKey, 1, Integer::sum);
+                        displayCatName = catName.trim() + " " + seqNum;
                     }
+                    boolean isCategoryStart = true;
+                    int lastCategoryHeadingPage = -1;
+                    List<PdfItemData> catItems = catEntry.getValue();
+                    String prevWorkType = null;
 
-                    if (isFloorStart) {
-                        addFloorHeadingRow(sectionTable, floorName);
-                        isFloorStart = false;
-                    }
-
-                    boolean addedCategoryHeadingInThisSection = false;
-                    if (isCategoryStart) {
-                        addCategoryHeadingRow(sectionTable, displayCatName);
-                        addedCategoryHeadingInThisSection = true;
-                        isCategoryStart = false;
-                    }
-
-                    for (int i = 0; i < groupSize; i++) {
-                        PdfItemData it = materials.get(i);
+                    for (int itemPos = 0; itemPos < catItems.size(); itemPos++) {
+                        PdfItemData it = catItems.get(itemPos);
                         totalOriginalPrice = totalOriginalPrice.add(it.price);
                         subtotalOfferPrice = subtotalOfferPrice.add(it.offerPrice);
 
-                        // Display Serial # and Work Type only once for the entire Work Type group using rowspan
-                        if (i == 0) {
-                            addBodyCell(sectionTable, serialStr, Element.ALIGN_CENTER, false, true, groupSize, false);
-                            addBodyCell(sectionTable, formattedWorkType, Element.ALIGN_LEFT, false, false, groupSize, false);
+                        String fullWorkType = (it.workType != null && !it.workType.isBlank())
+                                ? it.workType.trim().toUpperCase(Locale.ROOT)
+                                : "-";
+                        boolean isFirstInWorkTypeGroup = (prevWorkType == null || !fullWorkType.equalsIgnoreCase(prevWorkType));
+                        String serialStr = String.valueOf(serialNumber++);
+                        prevWorkType = fullWorkType;
+
+                        boolean sameWorkTypeFollows = false;
+                        if (itemPos + 1 < catItems.size()) {
+                            PdfItemData nextIt = catItems.get(itemPos + 1);
+                            String nextWorkType = (nextIt.workType != null && !nextIt.workType.isBlank())
+                                    ? nextIt.workType.trim().toUpperCase(Locale.ROOT)
+                                    : "-";
+                            sameWorkTypeFollows = fullWorkType.equalsIgnoreCase(nextWorkType);
+                        }
+                        boolean nextWorkTypeInCategoryFollows = (itemPos + 1 < catItems.size()) && !sameWorkTypeFollows;
+                        Color rowBottomColor = sameWorkTypeFollows
+                                ? Color.WHITE
+                                : (nextWorkTypeInCategoryFollows ? COLOR_OUTER_BORDER : COLOR_ROW_BORDER);
+                        float rowBottomWidth = sameWorkTypeFollows
+                                ? 0f
+                                : (nextWorkTypeInCategoryFollows ? 0.9f : 0.65f);
+
+                        PdfPTable rowTable = createSectionTable(numColumns, columnWidths);
+                        boolean addedHeadersInThisRow = false;
+                        if (isFirstTable) {
+                            addTableHeaders(rowTable, showSize, showSqft);
+                            addedHeadersInThisRow = true;
+                            isFirstTable = false;
                         }
 
-                        addMaterialCell(sectionTable, it.materialText, formatSpecificationForPdf(it.specification), it.imageUrl, false);
+                        boolean addedFloorHeadingInThisRow = false;
+                        if (isFloorStart) {
+                            addFloorHeadingRow(rowTable, floorDisplayName);
+                            addedFloorHeadingInThisRow = true;
+                            isFloorStart = false;
+                        }
+
+                        boolean addedCategoryHeadingInThisRow = false;
+                        if (isCategoryStart) {
+                            addCategoryHeadingRow(rowTable, displayCatEmoji, displayCatName);
+                            addedCategoryHeadingInThisRow = true;
+                            isCategoryStart = false;
+                        }
+
+                        // Work Type heading appears on its own row above its material rows; S.No. aligns with first material
+                        if (isFirstInWorkTypeGroup) {
+                            addWorkTypeHeadingRow(rowTable, fullWorkType, showSize, showSqft);
+                        }
+
+                        // # (first col), ROOM (blank - heading row above), MATERIAL, [SIZE], [SQ.FT], AMOUNT, OFFER PRICE (last col)
+                        addSummaryBodyCell(rowTable, serialStr, Element.ALIGN_CENTER, true, 9.0f, true, COLOR_SLATE_MUTED, true, false, rowBottomColor, rowBottomWidth);
+                        addSummaryBodyCell(rowTable, "", Element.ALIGN_LEFT, false, 8.8f, true, COLOR_SLATE_DARK, false, false, rowBottomColor, rowBottomWidth);
+                        addMaterialCell(rowTable, it.materialText, formatSpecificationForPdf(it.specification), it.imageUrl, false, rowBottomColor, rowBottomWidth);
                         if (showSize) {
-                            addBodyCell(sectionTable, it.sizeStr, Element.ALIGN_CENTER, false, false, 1, false);
+                            addSummaryBodyCell(rowTable, it.sizeStr, Element.ALIGN_LEFT, false, 8.4f, false, COLOR_SLATE_MID, false, false, rowBottomColor, rowBottomWidth);
                         }
                         if (showSqft) {
-                            addBodyCell(sectionTable, it.sqftStr, Element.ALIGN_CENTER, false, true, 1, false);
+                            addSummaryBodyCell(rowTable, it.sqftStr, Element.ALIGN_CENTER, true, 8.8f, false, COLOR_SLATE_MID, false, false, rowBottomColor, rowBottomWidth);
                         }
-                        addBodyCell(sectionTable, it.unitStr, Element.ALIGN_CENTER, false, true, 1, false);
-                        addRupeeCell(sectionTable, rupees(it.price), true, false, false, 2.0f, 10.0f);
-                        addRupeeCell(sectionTable, rupees(it.offerPrice), true, false, false, 6.0f, 4.0f);
-                    }
+                        addSummaryRupeeCell(rowTable, rupees(it.price), rupeeRegularFont, false, false, rowBottomColor, rowBottomWidth);
+                        addSummaryOfferPriceCell(rowTable, rupees(it.offerPrice), it.discountLabel, false, true, rowBottomColor, rowBottomWidth);
 
-                    serialNumber++;
+                        rowTable.setKeepTogether(true);
+                        rowTable.setTotalWidth(document.right() - document.left());
+                        rowTable.calculateHeights(true);
+                        float rowHeight = rowTable.getTotalHeight();
+                        float extraReserve = 12f;
 
-                    sectionTable.setKeepTogether(true);
-                    sectionTable.setTotalWidth(document.right() - document.left());
-                    sectionTable.calculateHeights(true);
-                    float sectionHeight = sectionTable.getTotalHeight();
+                        float availableSpace = writer.getVerticalPosition(false) - document.bottom();
+                        float fullPageHeight = document.top() - document.bottom();
 
-                    float availableSpace = writer.getVerticalPosition(false) - document.bottom();
-                    float fullPageHeight = document.top() - document.bottom();
+                        if (availableSpace < rowHeight + extraReserve && availableSpace < fullPageHeight - 50f) {
+                            document.newPage();
+                        }
 
-                    // If insufficient space is available on current page, move to next page
-                    if (availableSpace < sectionHeight + 25f && availableSpace < fullPageHeight - 50f) {
-                        document.newPage();
-                    }
+                        int currentPage = writer.getPageNumber();
+                        boolean needContHeader = (!addedHeadersInThisRow && currentPage > lastTableHeaderPage);
+                        boolean needContFloor = (!addedFloorHeadingInThisRow && currentPage > lastFloorHeadingPage);
+                        boolean needContCat = (!addedCategoryHeadingInThisRow && currentPage > lastCategoryHeadingPage);
+                        if (needContHeader || needContFloor || needContCat) {
+                            PdfPTable contTable = createSectionTable(numColumns, columnWidths);
+                            if (needContHeader) {
+                                addTableHeaders(contTable, showSize, showSqft);
+                                lastTableHeaderPage = currentPage;
+                            }
+                            if (needContFloor) {
+                                addFloorHeadingRow(contTable, floorDisplayName);
+                                lastFloorHeadingPage = currentPage;
+                            }
+                            if (needContCat) {
+                                addCategoryHeadingRow(contTable, displayCatEmoji, displayCatName);
+                                lastCategoryHeadingPage = currentPage;
+                            }
+                            document.add(contTable);
+                        }
 
-                    int currentPage = writer.getPageNumber();
-                    // If this Work Type was not the start of the Category (continuation within the same Category onto a new page),
-                    // repeat the Category heading at the top of the new page to keep category association clear.
-                    if (!addedCategoryHeadingInThisSection && currentPage > lastCategoryHeadingPage) {
-                        PdfPTable contCatTable = createSectionTable(numColumns, columnWidths);
-                        addCategoryHeadingRow(contCatTable, displayCatName);
-                        document.add(contCatTable);
-                        lastCategoryHeadingPage = writer.getPageNumber();
-                    }
-
-                    document.add(sectionTable);
-                    if (addedCategoryHeadingInThisSection) {
-                        lastCategoryHeadingPage = currentPage;
+                        document.add(rowTable);
+                        if (addedHeadersInThisRow) {
+                            lastTableHeaderPage = currentPage;
+                        }
+                        if (addedFloorHeadingInThisRow) {
+                            lastFloorHeadingPage = currentPage;
+                        }
+                        if (addedCategoryHeadingInThisRow) {
+                            lastCategoryHeadingPage = currentPage;
+                        }
                     }
                 }
             }
@@ -901,7 +1025,6 @@ public class QuotationPdfService {
         BigDecimal totalAmount = quotation.getTotalAmount();
         BigDecimal grandTotal = null;
 
-        boolean isGradeSwitched = (effectiveGrade != null && quotation.getPricingMode() != null && effectiveGrade != quotation.getPricingMode());
         if (isGradeSwitched && usedGradeService && gradeData != null && gradeData.grandTotalRaw() != null) {
             grandTotal = gradeData.grandTotalRaw();
         } else if (quotation.getGrandTotal() != null) {
@@ -928,19 +1051,37 @@ public class QuotationPdfService {
             grandTotal = calculatedTotalAmount.add(gstAmount);
         }
 
-        // --- FINANCIAL SUMMARY ROWS (KEPT TOGETHER AS ONE CONTINUOUS BLOCK) ---
+        // --- GRAND TOTAL CLOSING ROW OF QUOTE SUMMARY TABLE ---
+        PdfPTable tableGrandTotalRow = createSectionTable(numColumns, columnWidths);
+        addQuoteGrandTotalRow(
+                tableGrandTotalRow,
+                totalOriginalPrice.add(accessories),
+                subtotalOfferPrice.add(accessories)
+        );
+        tableGrandTotalRow.setSpacingBefore(0f);
+        tableGrandTotalRow.setKeepTogether(true);
+        tableGrandTotalRow.setTotalWidth(document.right() - document.left());
+        tableGrandTotalRow.calculateHeights(true);
+        if (writer.getVerticalPosition(false) - document.bottom() < tableGrandTotalRow.getTotalHeight() + 12f) {
+            document.newPage();
+        }
+        document.add(tableGrandTotalRow);
+
+        // --- FINANCIAL SUMMARY ROWS (ADDITIONAL CHARGES, GST, FINAL PAYABLE GRAND TOTAL) ---
         PdfPTable summaryTable = createSectionTable(numColumns, columnWidths);
         summaryTable.setWidthPercentage(100);
         summaryTable.setWidths(columnWidths);
         summaryTable.setKeepTogether(true);
-        summaryTable.setSpacingBefore(0f);
-        summaryTable.setSpacingAfter(4f);
+        summaryTable.setSpacingBefore(4f);
+        summaryTable.setSpacingAfter(2f);
 
-        // 1. Total: Sum of original material prices (Price column) and Offer Prices (Offer Price column)
-        addTotalRow(summaryTable, totalOriginalPrice, subtotalOfferPrice);
-
-        // 2. SubTotal: Sum of material offer prices (Offer Price)
+        // 1. Subtotal: Sum of material offer prices (Offer Price)
         addSummaryRow(summaryTable, "Subtotal", rupees(subtotal), false);
+
+        // 2. Accessories (if configured)
+        if (accessories.compareTo(BigDecimal.ZERO) > 0) {
+            addSummaryRow(summaryTable, "Accessories", rupees(accessories), false);
+        }
 
         // 3. Travel Charges (if configured)
         if (travel.compareTo(BigDecimal.ZERO) > 0) {
@@ -991,7 +1132,7 @@ public class QuotationPdfService {
         Paragraph wordsPar = new Paragraph();
         wordsPar.setKeepTogether(true);
         wordsPar.setSpacingBefore(2f);
-        wordsPar.setSpacingAfter(3f);
+        wordsPar.setSpacingAfter(2f);
         wordsPar.add(new Chunk("AMOUNT IN WORDS - ", new Font(Font.HELVETICA, 11.0f, Font.BOLD, COLOR_NAVY)));
         String wordsText = numberToWordsService.convertRupees(grandTotal).toUpperCase();
         wordsPar.add(new Chunk(wordsText, new Font(Font.HELVETICA, 10.5f, Font.BOLD, COLOR_TEXT_DARK)));
@@ -1020,21 +1161,21 @@ public class QuotationPdfService {
         PdfPTable termsTable = new PdfPTable(1);
         termsTable.setWidthPercentage(100);
         termsTable.setKeepTogether(true);
-        termsTable.setSpacingBefore(3f);
-        termsTable.setSpacingAfter(6f);
+        termsTable.setSpacingBefore(2f);
+        termsTable.setSpacingAfter(2f);
 
         PdfPCell termsCell = new PdfPCell();
         termsCell.setBackgroundColor(COLOR_LIGHT_BG);
         termsCell.setBorderColor(COLOR_BORDER);
         termsCell.setBorderWidth(0.8f);
-        termsCell.setPadding(7f);
+        termsCell.setPadding(4.5f);
 
-        Paragraph termsHeading = new Paragraph("Payment Terms:", new Font(Font.HELVETICA, 13.0f, Font.BOLD, COLOR_GOLD));
-        termsHeading.setSpacingAfter(4f);
+        Paragraph termsHeading = new Paragraph("Payment Terms:", new Font(Font.HELVETICA, 12.0f, Font.BOLD, COLOR_GOLD));
+        termsHeading.setSpacingAfter(2.5f);
         termsCell.addElement(termsHeading);
 
-        Font bulletTitleFont = new Font(Font.HELVETICA, 10.5f, Font.BOLD, COLOR_TEXT_DARK);
-        Font bulletTextFont = new Font(Font.HELVETICA, 10.0f, Font.NORMAL, COLOR_TEXT_DARK);
+        Font bulletTitleFont = new Font(Font.HELVETICA, 9.8f, Font.BOLD, COLOR_TEXT_DARK);
+        Font bulletTextFont = new Font(Font.HELVETICA, 9.5f, Font.NORMAL, COLOR_TEXT_DARK);
 
         BigDecimal effectiveGrand = grandTotal != null ? grandTotal : BigDecimal.ZERO;
         BigDecimal tokenVal = effectiveGrand.multiply(new BigDecimal("0.10")).setScale(0, RoundingMode.HALF_UP);
@@ -1052,6 +1193,14 @@ public class QuotationPdfService {
         termsCell.addElement(buildBullet("-  5% Final Payment: ", rupees(finalPaymentVal) + " - The last day of work completion in site.", bulletTitleFont, bulletTextFont));
 
         termsTable.addCell(termsCell);
+
+        // Keep Payment Terms and bottom Signature row from leaving a blank signature-only page
+        termsTable.setTotalWidth(document.right() - document.left());
+        termsTable.calculateHeights(true);
+        float termsSpaceNeeded = termsTable.getTotalHeight() + 26f;
+        if (writer.getVerticalPosition(false) - document.bottom() < termsSpaceNeeded) {
+            document.newPage();
+        }
         document.add(termsTable);
 
         // ========================================================
@@ -1091,7 +1240,7 @@ public class QuotationPdfService {
         sig1.setBorder(Rectangle.NO_BORDER);
         sig1.setHorizontalAlignment(Element.ALIGN_LEFT);
         sig1.setVerticalAlignment(Element.ALIGN_BOTTOM);
-        sig1.setPaddingTop(38f);
+        sig1.setPaddingTop(4f);
         sig1.setPaddingBottom(2f);
         sig1.setPaddingLeft(6f);
         sig1.setPaddingRight(0f);
@@ -1103,7 +1252,7 @@ public class QuotationPdfService {
         sig2.setBorder(Rectangle.NO_BORDER);
         sig2.setHorizontalAlignment(Element.ALIGN_RIGHT);
         sig2.setVerticalAlignment(Element.ALIGN_BOTTOM);
-        sig2.setPaddingTop(38f);
+        sig2.setPaddingTop(4f);
         sig2.setPaddingBottom(2f);
         sig2.setPaddingLeft(0f);
         sig2.setPaddingRight(6f);
@@ -1118,22 +1267,21 @@ public class QuotationPdfService {
         sigTable.calculateHeights(true);
         float sigHeight = sigTable.getTotalHeight();
         if (sigHeight <= 0) {
-            sigHeight = 55f;
+            sigHeight = 28f;
         }
 
-        // Target: place the bottom of the signature table just above the footer & bottom margin
-        // document.bottom() is 20f, footer "Page 2 of 7" is at y = 15f.
-        float targetBottomY = document.bottom() + 15f; // 35f
-        float targetTopY = targetBottomY + sigHeight;   // ~90f
+        // Target: place the bottom of the signature table cleanly at bottom margin
+        float targetBottomY = document.bottom();
+        float targetTopY = targetBottomY + sigHeight;
 
         PdfContentByte directCb = writer.getDirectContent();
 
-        if (currentY >= targetTopY + 10f) {
+        if (currentY >= targetTopY + 4f) {
             // Fits cleanly on current page at bottom
             sigTable.writeSelectedRows(0, -1, document.left(), targetTopY, directCb);
-        } else if (currentY >= targetBottomY + 5f) {
+        } else if (currentY >= targetBottomY + sigHeight - 8f) {
             // Squeeze right below current content if vertical space is tight
-            sigTable.writeSelectedRows(0, -1, document.left(), currentY - 5f, directCb);
+            sigTable.writeSelectedRows(0, -1, document.left(), currentY - 2f, directCb);
         } else {
             // Insufficient vertical space on page without clipping, move to new page
             document.newPage();
@@ -1298,24 +1446,229 @@ public class QuotationPdfService {
     }
 
     private void addHeaderCell(PdfPTable table, String text, int alignment, boolean noWrap) {
-        addHeaderCell(table, text, alignment, noWrap, 2.0f, 2.0f);
+        addHeaderCell(table, text, alignment, noWrap, 4.0f, 4.0f, false, false);
     }
 
-    private void addHeaderCell(PdfPTable table, String text, int alignment, boolean noWrap, float paddingLeft, float paddingRight) {
-        Font headerFont = new Font(Font.HELVETICA, 10.5f, Font.BOLD, COLOR_HEADER_TEXT);
+    private void addHeaderCell(PdfPTable table, String text, int alignment, boolean noWrap, float paddingLeft, float paddingRight, boolean isFirstCol, boolean isLastCol) {
+        Font headerFont = new Font(Font.HELVETICA, 8.5f, Font.BOLD, COLOR_TABLE_HEAD_TEXT);
         PdfPCell cell = new PdfPCell(new Phrase(safe(text), headerFont));
         if (noWrap) {
             cell.setNoWrap(true);
         }
-        cell.setBackgroundColor(COLOR_HEADER_BG);
+        cell.setBackgroundColor(COLOR_TABLE_HEAD_BG);
         cell.setHorizontalAlignment(alignment);
         cell.setVerticalAlignment(Element.ALIGN_MIDDLE);
-        cell.setPaddingTop(5.5f);
-        cell.setPaddingBottom(5.5f);
+        cell.setPaddingTop(6.0f);
+        cell.setPaddingBottom(6.0f);
         cell.setPaddingLeft(paddingLeft);
         cell.setPaddingRight(paddingRight);
-        cell.setBorderColor(COLOR_HEADER_BG);
+        applyHorizontalCellBorders(cell, isFirstCol, isLastCol, COLOR_OUTER_BORDER, 0.85f, COLOR_OUTER_BORDER, 0.85f);
         table.addCell(cell);
+    }
+
+    private void addSummaryBodyCell(
+            PdfPTable table,
+            String text,
+            int alignment,
+            boolean noWrap,
+            float fontSize,
+            boolean isBold,
+            Color textColor,
+            boolean isFirstCol,
+            boolean isLastCol) {
+        addSummaryBodyCell(table, text, alignment, noWrap, fontSize, isBold, textColor, isFirstCol, isLastCol, COLOR_ROW_BORDER, 0.65f);
+    }
+
+    private void addSummaryBodyCell(
+            PdfPTable table,
+            String text,
+            int alignment,
+            boolean noWrap,
+            float fontSize,
+            boolean isBold,
+            Color textColor,
+            boolean isFirstCol,
+            boolean isLastCol,
+            Color bottomColor,
+            float bottomWidth) {
+        Font bodyFont = isBold
+                ? new Font(Font.HELVETICA, fontSize, Font.BOLD, textColor)
+                : new Font(Font.HELVETICA, fontSize, Font.NORMAL, textColor);
+        PdfPCell cell = new PdfPCell(new Phrase(safe(text), bodyFont));
+        if (noWrap) {
+            cell.setNoWrap(true);
+        }
+        cell.setHorizontalAlignment(alignment);
+        cell.setVerticalAlignment(Element.ALIGN_TOP);
+        cell.setPaddingTop(5.0f);
+        cell.setPaddingBottom(5.0f);
+        cell.setPaddingLeft(4.5f);
+        cell.setPaddingRight(4.5f);
+        cell.setBackgroundColor(Color.WHITE);
+        applyHorizontalCellBorders(
+                cell,
+                isFirstCol,
+                isLastCol,
+                Color.WHITE,
+                0f,
+                bottomColor,
+                bottomWidth);
+        table.addCell(cell);
+    }
+
+    private void addSummaryRupeeCell(
+            PdfPTable table,
+            String text,
+            Font font,
+            boolean isFirstCol,
+            boolean isLastCol,
+            Color bottomColor,
+            float bottomWidth) {
+        PdfPCell cell = new PdfPCell(new Phrase(safe(text), font));
+        cell.setNoWrap(true);
+        cell.setHorizontalAlignment(Element.ALIGN_LEFT);
+        cell.setVerticalAlignment(Element.ALIGN_TOP);
+        cell.setPaddingTop(5.0f);
+        cell.setPaddingBottom(5.0f);
+        cell.setPaddingLeft(4.5f);
+        cell.setPaddingRight(4.5f);
+        cell.setBackgroundColor(Color.WHITE);
+        applyHorizontalCellBorders(cell, isFirstCol, isLastCol, Color.WHITE, 0f, bottomColor, bottomWidth);
+        table.addCell(cell);
+    }
+
+    private void addSummaryOfferPriceCell(
+            PdfPTable table,
+            String offerText,
+            String discountLabel,
+            boolean isFirstCol,
+            boolean isLastCol,
+            Color bottomColor,
+            float bottomWidth) {
+        PdfPCell cell = new PdfPCell();
+        cell.setUseAscender(true);
+        cell.setUseDescender(true);
+        cell.setHorizontalAlignment(Element.ALIGN_LEFT);
+        cell.setVerticalAlignment(Element.ALIGN_TOP);
+        cell.setPaddingTop(5.0f);
+        cell.setPaddingBottom(5.0f);
+        cell.setPaddingLeft(4.5f);
+        cell.setPaddingRight(4.5f);
+        cell.setBackgroundColor(Color.WHITE);
+        applyHorizontalCellBorders(cell, isFirstCol, isLastCol, Color.WHITE, 0f, bottomColor, bottomWidth);
+
+        Paragraph pricePar = new Paragraph(safe(offerText), rupeeOfferFont);
+        pricePar.setLeading(11.0f);
+        pricePar.setAlignment(Element.ALIGN_LEFT);
+        cell.addElement(pricePar);
+
+        String badgeText = (discountLabel == null || discountLabel.isBlank()) ? "None" : discountLabel.trim();
+        PdfPTable badgeTable = new PdfPTable(5);
+        try {
+            badgeTable.setTotalWidth(new float[]{17.0f, 2.0f, 21.5f, 2.0f, 22.5f});
+        } catch (Exception ignored) {
+            badgeTable.setTotalWidth(65f);
+        }
+        badgeTable.setLockedWidth(true);
+        badgeTable.setHorizontalAlignment(Element.ALIGN_LEFT);
+        badgeTable.setSpacingBefore(3.0f);
+        badgeTable.setSpacingAfter(0f);
+
+        addDiscountChipCell(badgeTable, "-5%", "-5%".equals(badgeText));
+        addDiscountChipSpacer(badgeTable);
+        addDiscountChipCell(badgeTable, "-10%", "-10%".equals(badgeText));
+        addDiscountChipSpacer(badgeTable);
+        addDiscountChipCell(badgeTable, "None", "None".equals(badgeText));
+
+        cell.addElement(badgeTable);
+        table.addCell(cell);
+    }
+
+    private void addDiscountChipCell(PdfPTable badgeTable, String label, boolean selected) {
+        Font chipFont = new Font(
+                Font.HELVETICA,
+                6.0f,
+                Font.BOLD,
+                selected ? Color.WHITE : COLOR_SLATE_DARK);
+        PdfPCell chip = new PdfPCell(new Phrase(label, chipFont));
+        chip.setNoWrap(true);
+        chip.setBorder(Rectangle.NO_BORDER);
+        chip.setFixedHeight(11.0f);
+        chip.setUseAscender(true);
+        chip.setUseDescender(true);
+        chip.setHorizontalAlignment(Element.ALIGN_CENTER);
+        chip.setVerticalAlignment(Element.ALIGN_MIDDLE);
+        chip.setPaddingTop(0.5f);
+        chip.setPaddingBottom(0.5f);
+        chip.setPaddingLeft(1.0f);
+        chip.setPaddingRight(1.0f);
+
+        final Color fillColor = selected ? COLOR_GOLD_ACCENT : new Color(248, 250, 252);
+        final Color strokeColor = selected ? new Color(146, 95, 28) : new Color(203, 213, 225);
+        final float strokeWidth = selected ? 0.7f : 0.55f;
+        chip.setCellEvent(new PdfPCellEvent() {
+            @Override
+            public void cellLayout(PdfPCell c, Rectangle position, PdfContentByte[] canvases) {
+                PdfContentByte canvas = canvases[PdfPTable.BACKGROUNDCANVAS];
+                canvas.saveState();
+                float x = position.getLeft() + 0.35f;
+                float y = position.getBottom() + 0.35f;
+                float w = Math.max(1.0f, position.getWidth() - 0.7f);
+                float h = Math.max(1.0f, position.getHeight() - 0.7f);
+                float radius = Math.min(3.5f, h / 2.2f);
+                canvas.setColorFill(fillColor);
+                canvas.setColorStroke(strokeColor);
+                canvas.setLineWidth(strokeWidth);
+                canvas.roundRectangle(x, y, w, h, radius);
+                canvas.fillStroke();
+                canvas.restoreState();
+            }
+        });
+        badgeTable.addCell(chip);
+    }
+
+    private void addDiscountChipSpacer(PdfPTable badgeTable) {
+        PdfPCell spacer = new PdfPCell(new Phrase(""));
+        spacer.setBorder(Rectangle.NO_BORDER);
+        spacer.setBackgroundColor(Color.WHITE);
+        spacer.setPadding(0f);
+        badgeTable.addCell(spacer);
+    }
+
+    private static String resolveOfferDiscountLabel(BigDecimal originalAmount, BigDecimal offerPrice) {
+        if (originalAmount == null || originalAmount.compareTo(BigDecimal.ZERO) <= 0
+                || offerPrice == null || offerPrice.compareTo(BigDecimal.ZERO) <= 0
+                || offerPrice.compareTo(originalAmount) >= 0) {
+            return "None";
+        }
+        BigDecimal ratio = offerPrice.divide(originalAmount, 6, RoundingMode.HALF_UP);
+        long pct = Math.round((1.0d - ratio.doubleValue()) * 100.0d);
+        if (pct == 5L) {
+            return "-5%";
+        } else if (pct == 10L) {
+            return "-10%";
+        } else if (pct > 0L) {
+            return "-" + pct + "%";
+        }
+        return "None";
+    }
+
+    private void applyHorizontalCellBorders(
+            PdfPCell cell,
+            boolean isFirstCol,
+            boolean isLastCol,
+            Color topColor,
+            float topWidth,
+            Color bottomColor,
+            float bottomWidth) {
+        cell.setBorderWidthLeft(isFirstCol ? 0.85f : 0.55f);
+        cell.setBorderColorLeft(isFirstCol ? COLOR_OUTER_BORDER : COLOR_ROW_BORDER);
+        cell.setBorderWidthRight(isLastCol ? 0.85f : 0f);
+        cell.setBorderColorRight(COLOR_OUTER_BORDER);
+        cell.setBorderWidthTop(topWidth);
+        cell.setBorderColorTop(topColor);
+        cell.setBorderWidthBottom(bottomWidth);
+        cell.setBorderColorBottom(bottomColor);
     }
 
     private void addBodyCell(PdfPTable table, String text, int alignment, boolean isAltRow) {
@@ -1331,9 +1684,13 @@ public class QuotationPdfService {
     }
 
     private void addBodyCell(PdfPTable table, String text, int alignment, boolean isAltRow, boolean noWrap, int rowspan, boolean isBold) {
+        addBodyCell(table, text, alignment, isAltRow, noWrap, rowspan, isBold, 9.0f);
+    }
+
+    private void addBodyCell(PdfPTable table, String text, int alignment, boolean isAltRow, boolean noWrap, int rowspan, boolean isBold, float fontSize) {
         Font bodyFont = isBold
-                ? new Font(Font.HELVETICA, 10.0f, Font.BOLD, COLOR_TEXT_DARK)
-                : new Font(Font.HELVETICA, 10.0f, Font.NORMAL, COLOR_TEXT_DARK);
+                ? new Font(Font.HELVETICA, fontSize, Font.BOLD, COLOR_TEXT_DARK)
+                : new Font(Font.HELVETICA, fontSize, Font.NORMAL, COLOR_TEXT_DARK);
         PdfPCell cell = new PdfPCell(new Phrase(safe(text), bodyFont));
         if (noWrap) {
             cell.setNoWrap(true);
@@ -1345,8 +1702,8 @@ public class QuotationPdfService {
         cell.setVerticalAlignment(Element.ALIGN_MIDDLE);
         cell.setPaddingTop(3.5f);
         cell.setPaddingBottom(3.5f);
-        cell.setPaddingLeft(2.5f);
-        cell.setPaddingRight(2.5f);
+        cell.setPaddingLeft(3.5f);
+        cell.setPaddingRight(3.5f);
         cell.setBorderColor(COLOR_BORDER);
         cell.setBorderWidth(0.5f);
         cell.setBackgroundColor(Color.WHITE);
@@ -1354,23 +1711,31 @@ public class QuotationPdfService {
     }
 
     private void addMaterialCell(PdfPTable table, String materialName, String specification, boolean isAltRow) {
-        addMaterialCell(table, materialName, specification, null, isAltRow);
+        addMaterialCell(table, materialName, specification, null, isAltRow, COLOR_ROW_BORDER, 0.65f);
     }
 
-    private void addMaterialCell(PdfPTable table, String materialName, String specification, String imageUrl, boolean isAltRow) {
-        Font mainFont = new Font(Font.HELVETICA, 10.5f, Font.NORMAL, Color.BLACK);
-        Font specFont = new Font(Font.HELVETICA, 10.0f, Font.NORMAL, Color.BLACK);
+    private void addMaterialCell(
+            PdfPTable table,
+            String materialName,
+            String specification,
+            String imageUrl,
+            boolean isAltRow,
+            Color bottomColor,
+            float bottomWidth) {
+        Font mainFont = new Font(Font.HELVETICA, 9.0f, Font.BOLD, COLOR_SLATE_DARK);
+        Font specFont = new Font(Font.HELVETICA, 8.8f, Font.NORMAL, COLOR_SLATE_DARK);
 
         PdfPCell cell = new PdfPCell();
+        cell.setUseAscender(true);
+        cell.setUseDescender(true);
         cell.setHorizontalAlignment(Element.ALIGN_LEFT);
-        cell.setVerticalAlignment(Element.ALIGN_MIDDLE);
-        cell.setPaddingTop(3.5f);
-        cell.setPaddingBottom(3.5f);
-        cell.setPaddingLeft(3.0f);
-        cell.setPaddingRight(3.0f);
-        cell.setBorderColor(COLOR_BORDER);
-        cell.setBorderWidth(0.5f);
+        cell.setVerticalAlignment(Element.ALIGN_TOP);
+        cell.setPaddingTop(5.0f);
+        cell.setPaddingBottom(5.0f);
+        cell.setPaddingLeft(4.5f);
+        cell.setPaddingRight(4.5f);
         cell.setBackgroundColor(Color.WHITE);
+        applyHorizontalCellBorders(cell, false, false, Color.WHITE, 0f, bottomColor, bottomWidth);
 
         Image itemImage = loadItemImage(imageUrl);
         boolean hasImage = (itemImage != null);
@@ -1385,7 +1750,7 @@ public class QuotationPdfService {
         Paragraph namePar = null;
         if (showName) {
             namePar = new Paragraph(safeName.toUpperCase(), mainFont);
-            namePar.setLeading(12.0f);
+            namePar.setLeading(11.5f);
             namePar.setAlignment(Element.ALIGN_LEFT);
         }
 
@@ -1393,13 +1758,13 @@ public class QuotationPdfService {
         Paragraph specPar = null;
         if (hasSpec) {
             specPar = new Paragraph(formatSpecificationForPdf(safe(specification)), specFont);
-            specPar.setLeading(12.5f);
+            specPar.setLeading(12.0f);
             specPar.setAlignment(Element.ALIGN_LEFT);
         }
 
         if (namePar != null) {
             if (hasSpec || hasImage) {
-                namePar.setSpacingAfter(3.5f);
+                namePar.setSpacingAfter(2.0f);
             }
             cell.addElement(namePar);
         }
@@ -1542,13 +1907,19 @@ public class QuotationPdfService {
     }
 
     private void addRupeeCell(PdfPTable table, String text, boolean bold, boolean isGold, boolean isAltRow, float paddingLeft, float paddingRight) {
+        addRupeeCell(table, text, bold, isGold, isAltRow, paddingLeft, paddingRight, false);
+    }
+
+    private void addRupeeCell(PdfPTable table, String text, boolean bold, boolean isGold, boolean isAltRow, float paddingLeft, float paddingRight, boolean isOfferAccent) {
         Font font;
         if (isGold) {
             font = rupeeGoldBoldFont;
+        } else if (isOfferAccent) {
+            font = rupeeOfferFont;
         } else if (bold) {
             font = rupeeBoldFont;
         } else {
-            font = rupeeFont;
+            font = rupeeRegularFont;
         }
 
         PdfPCell cell = new PdfPCell(new Phrase(safe(text), font));
@@ -1593,59 +1964,267 @@ public class QuotationPdfService {
     }
 
     private void addTableHeaders(PdfPTable table, boolean showSize, boolean showSqft) {
-        addHeaderCell(table, "#", Element.ALIGN_CENTER, true);
-        addHeaderCell(table, "WORK TYPE", Element.ALIGN_LEFT, false);
-        addHeaderCell(table, "MATERIALS", Element.ALIGN_LEFT, false);
+        addHeaderCell(table, "#", Element.ALIGN_CENTER, true, 3.5f, 3.5f, true, false);
+        addHeaderCell(table, "ROOM", Element.ALIGN_LEFT, false, 4.5f, 4.5f, false, false);
+        addHeaderCell(table, "MATERIAL", Element.ALIGN_LEFT, false, 4.5f, 4.5f, false, false);
         if (showSize) {
-            addHeaderCell(table, "SIZE", Element.ALIGN_CENTER, false);
+            addHeaderCell(table, "SIZE", Element.ALIGN_LEFT, false, 4.5f, 4.5f, false, false);
         }
         if (showSqft) {
-            addHeaderCell(table, "SQ.FT", Element.ALIGN_CENTER, true);
+            addHeaderCell(table, "SQ.FT", Element.ALIGN_CENTER, true, 3.5f, 3.5f, false, false);
         }
-        addHeaderCell(table, "UNIT", Element.ALIGN_CENTER, true);
-        addHeaderCell(table, "PRICE", Element.ALIGN_RIGHT, true, 2.0f, 10.0f);
-        addHeaderCell(table, "OFFER PRICE", Element.ALIGN_RIGHT, true, 6.0f, 4.0f);
+        addHeaderCell(table, "AMOUNT", Element.ALIGN_LEFT, true, 4.5f, 4.5f, false, false);
+        addHeaderCell(table, "OFFER PRICE", Element.ALIGN_LEFT, true, 4.5f, 4.5f, false, true);
     }
 
     private void addFloorHeadingRow(PdfPTable table, String floorName) {
         Font floorFont;
         try {
             BaseFont arialBold = BaseFont.createFont("C:/Windows/Fonts/arialbd.ttf", BaseFont.IDENTITY_H, BaseFont.EMBEDDED);
-            floorFont = new Font(arialBold, 12.0f, Font.NORMAL, COLOR_GOLD);
+            floorFont = new Font(arialBold, 9.8f, Font.NORMAL, COLOR_GOLD_ACCENT);
         } catch (Exception e) {
-            floorFont = new Font(Font.HELVETICA, 12.0f, Font.BOLD, COLOR_GOLD);
+            floorFont = new Font(Font.HELVETICA, 9.8f, Font.BOLD, COLOR_GOLD_ACCENT);
         }
-        PdfPCell cell = new PdfPCell(new Phrase(formatSectionHeading(floorName), floorFont));
+        String displayFloor = (floorName == null || floorName.isBlank()) ? "GROUND FLOOR" : floorName.trim().toUpperCase(Locale.ROOT);
+        PdfPCell cell = new PdfPCell(new Phrase(displayFloor, floorFont));
         cell.setColspan(table.getNumberOfColumns());
-        cell.setBackgroundColor(Color.WHITE);
+        cell.setBackgroundColor(COLOR_FLOOR_BG);
         cell.setHorizontalAlignment(Element.ALIGN_CENTER);
         cell.setVerticalAlignment(Element.ALIGN_MIDDLE);
-        cell.setPaddingTop(7.0f);
-        cell.setPaddingBottom(7.0f);
-        cell.setBorderColor(COLOR_BORDER);
-        cell.setBorderWidth(0.5f);
+        cell.setPaddingTop(5.0f);
+        cell.setPaddingBottom(5.0f);
+        applyHorizontalCellBorders(cell, true, true, COLOR_FLOOR_BORDER, 0.75f, COLOR_FLOOR_BORDER, 0.75f);
         table.addCell(cell);
     }
 
-    private void addCategoryHeadingRow(PdfPTable table, String categoryName) {
+    private void addCategoryHeadingRow(PdfPTable table, String emoji, String categoryName) {
         Font catFont;
         try {
             BaseFont arialBold = BaseFont.createFont("C:/Windows/Fonts/arialbd.ttf", BaseFont.IDENTITY_H, BaseFont.EMBEDDED);
-            catFont = new Font(arialBold, 11.5f, Font.NORMAL, COLOR_TEXT_DARK);
+            catFont = new Font(arialBold, 9.2f, Font.NORMAL, COLOR_GOLD_ACCENT);
         } catch (Exception e) {
-            catFont = new Font(Font.HELVETICA, 11.5f, Font.BOLD, COLOR_TEXT_DARK);
+            catFont = new Font(Font.HELVETICA, 9.2f, Font.BOLD, COLOR_GOLD_ACCENT);
         }
-        PdfPCell cell = new PdfPCell(new Phrase(formatSectionHeading(categoryName), catFont));
+        String displayCat = (categoryName == null || categoryName.isBlank()) ? "GENERAL" : categoryName.trim().toUpperCase(Locale.ROOT);
+        Phrase catPhrase = new Phrase();
+        if (emoji != null && !emoji.isBlank() && categoryEmojiFont != null) {
+            String cleanEmoji = emoji.trim().replace("\uFE0F", "");
+            if (!cleanEmoji.isBlank()) {
+                catPhrase.add(new Chunk(cleanEmoji + " ", categoryEmojiFont));
+            }
+        }
+        catPhrase.add(new Chunk(displayCat, catFont));
+        PdfPCell cell = new PdfPCell(catPhrase);
         cell.setColspan(table.getNumberOfColumns());
-        cell.setBackgroundColor(Color.WHITE);
+        cell.setBackgroundColor(COLOR_CAT_BG);
         cell.setHorizontalAlignment(Element.ALIGN_LEFT);
         cell.setVerticalAlignment(Element.ALIGN_MIDDLE);
-        cell.setPaddingTop(7.0f);
-        cell.setPaddingBottom(7.0f);
-        cell.setPaddingLeft(12.0f);
-        cell.setBorderColor(COLOR_BORDER);
-        cell.setBorderWidth(0.5f);
+        cell.setPaddingTop(4.5f);
+        cell.setPaddingBottom(4.5f);
+        cell.setPaddingLeft(8.0f);
+        applyHorizontalCellBorders(cell, true, true, COLOR_CAT_BG, 0f, COLOR_ROW_BORDER, 0.7f);
         table.addCell(cell);
+    }
+
+    private void addWorkTypeHeadingRow(PdfPTable table, String workTypeText, boolean showSize, boolean showSqft) {
+        addWorkTypeCell(table, "", true, false);
+        addWorkTypeCell(table, workTypeText, false, false);
+        addWorkTypeCell(table, "", false, false);
+        if (showSize) {
+            addWorkTypeCell(table, "", false, false);
+        }
+        if (showSqft) {
+            addWorkTypeCell(table, "", false, false);
+        }
+        addWorkTypeCell(table, "", false, false);
+        addWorkTypeCell(table, "", false, true);
+    }
+
+    private void addWorkTypeCell(PdfPTable table, String text, boolean isFirstCol, boolean isLastCol) {
+        Font workTypeFont = new Font(Font.HELVETICA, 8.8f, Font.BOLD, COLOR_SLATE_DARK);
+        PdfPCell cell = new PdfPCell(new Phrase(safe(text), workTypeFont));
+        cell.setHorizontalAlignment(Element.ALIGN_LEFT);
+        cell.setVerticalAlignment(Element.ALIGN_MIDDLE);
+        cell.setPaddingTop(4.5f);
+        cell.setPaddingBottom(1.5f);
+        cell.setPaddingLeft(4.5f);
+        cell.setPaddingRight(4.5f);
+        cell.setBackgroundColor(Color.WHITE);
+        applyHorizontalCellBorders(cell, isFirstCol, isLastCol, Color.WHITE, 0f, Color.WHITE, 0f);
+        table.addCell(cell);
+    }
+
+    private void addQuoteGrandTotalRow(PdfPTable table, BigDecimal totalOriginal, BigDecimal totalOffer) {
+        Font labelFont = new Font(Font.HELVETICA, 9.6f, Font.BOLD, COLOR_GRAND_LABEL);
+        int labelColspan = Math.max(1, table.getNumberOfColumns() - 2);
+
+        PdfPCell labelCell = new PdfPCell(new Phrase("GRAND TOTAL", labelFont));
+        labelCell.setColspan(labelColspan);
+        labelCell.setHorizontalAlignment(Element.ALIGN_RIGHT);
+        labelCell.setVerticalAlignment(Element.ALIGN_MIDDLE);
+        labelCell.setPaddingTop(6.0f);
+        labelCell.setPaddingBottom(6.0f);
+        labelCell.setPaddingRight(10f);
+        labelCell.setBackgroundColor(COLOR_FLOOR_BG);
+        applyHorizontalCellBorders(labelCell, true, false, COLOR_GOLD_ACCENT, 1.4f, COLOR_GOLD_ACCENT, 1.8f);
+        table.addCell(labelCell);
+
+        PdfPCell amtCell = new PdfPCell(new Phrase(rupees(totalOriginal), rupeeBoldFont));
+        amtCell.setNoWrap(true);
+        amtCell.setHorizontalAlignment(Element.ALIGN_LEFT);
+        amtCell.setVerticalAlignment(Element.ALIGN_MIDDLE);
+        amtCell.setPaddingTop(6.0f);
+        amtCell.setPaddingBottom(6.0f);
+        amtCell.setPaddingLeft(4.5f);
+        amtCell.setPaddingRight(4.5f);
+        amtCell.setBackgroundColor(COLOR_FLOOR_BG);
+        applyHorizontalCellBorders(amtCell, false, false, COLOR_GOLD_ACCENT, 1.4f, COLOR_GOLD_ACCENT, 1.8f);
+        table.addCell(amtCell);
+
+        PdfPCell offerCell = new PdfPCell(new Phrase(rupees(totalOffer), rupeeOfferFont));
+        offerCell.setNoWrap(true);
+        offerCell.setHorizontalAlignment(Element.ALIGN_LEFT);
+        offerCell.setVerticalAlignment(Element.ALIGN_MIDDLE);
+        offerCell.setPaddingTop(6.0f);
+        offerCell.setPaddingBottom(6.0f);
+        offerCell.setPaddingLeft(4.5f);
+        offerCell.setPaddingRight(4.5f);
+        offerCell.setBackgroundColor(COLOR_FLOOR_BG);
+        applyHorizontalCellBorders(offerCell, false, true, COLOR_GOLD_ACCENT, 1.4f, COLOR_GOLD_ACCENT, 1.8f);
+        table.addCell(offerCell);
+    }
+
+    private static class PdfRoomGroup {
+        final String floorName;
+        final String roomName;
+        final java.util.Map<String, List<PdfItemData>> categories = new java.util.LinkedHashMap<>();
+        final java.util.Map<String, String> categoryEmojis = new java.util.HashMap<>();
+        BigDecimal roomOriginalTotal = BigDecimal.ZERO;
+        BigDecimal roomOfferTotal = BigDecimal.ZERO;
+
+        PdfRoomGroup(String floorName, String roomName) {
+            this.floorName = floorName;
+            this.roomName = roomName;
+        }
+
+        void setCategoryEmoji(String categoryName, String emoji) {
+            if (categoryName == null || categoryName.isBlank() || emoji == null || emoji.isBlank()) {
+                return;
+            }
+            categoryEmojis.putIfAbsent(categoryName.trim(), emoji.trim());
+        }
+
+        void addItem(String categoryName, PdfItemData item) {
+            String key = (categoryName == null || categoryName.isBlank()) ? "GENERAL" : categoryName.trim();
+            categories.computeIfAbsent(key, k -> new ArrayList<>()).add(item);
+            roomOriginalTotal = roomOriginalTotal.add(item.price);
+            roomOfferTotal = roomOfferTotal.add(item.offerPrice);
+        }
+
+        void orderCategoriesWithAccessoriesLast() {
+            if (categories.size() <= 1) {
+                return;
+            }
+            java.util.Map<String, List<PdfItemData>> regular = new java.util.LinkedHashMap<>();
+            java.util.Map<String, List<PdfItemData>> accessories = new java.util.LinkedHashMap<>();
+            for (java.util.Map.Entry<String, List<PdfItemData>> entry : categories.entrySet()) {
+                if (WorkCategoryService.isAccessoriesCategoryName(entry.getKey())) {
+                    accessories.put(entry.getKey(), entry.getValue());
+                } else {
+                    regular.put(entry.getKey(), entry.getValue());
+                }
+            }
+            if (!accessories.isEmpty()) {
+                categories.clear();
+                categories.putAll(regular);
+                categories.putAll(accessories);
+            }
+        }
+
+        boolean isAccessoriesOnly() {
+            if (categories.isEmpty()) {
+                return false;
+            }
+            for (String catKey : categories.keySet()) {
+                if (!WorkCategoryService.isAccessoriesCategoryName(catKey)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+    }
+
+    private static List<PdfRoomGroup> sortRoomGroupsWithAccessoriesLast(List<PdfRoomGroup> groups) {
+        if (groups == null || groups.size() <= 1) {
+            return groups;
+        }
+        List<PdfRoomGroup> regular = new ArrayList<>(groups.size());
+        List<PdfRoomGroup> accessoriesOnly = new ArrayList<>();
+        for (PdfRoomGroup rg : groups) {
+            if (rg.isAccessoriesOnly()) {
+                accessoriesOnly.add(rg);
+            } else {
+                regular.add(rg);
+            }
+        }
+        if (accessoriesOnly.isEmpty()) {
+            return groups;
+        }
+        regular.addAll(accessoriesOnly);
+        return regular;
+    }
+
+    private void addDualAmountRow(
+            PdfPTable table,
+            String label,
+            BigDecimal originalTotal,
+            BigDecimal offerTotal,
+            Color bgColor,
+            Color labelColor,
+            Font leftAmountFont,
+            Font rightAmountFont) {
+        Font labelFont = new Font(Font.HELVETICA, 10.0f, Font.BOLD, labelColor);
+
+        int labelColspan = Math.max(1, table.getNumberOfColumns() - 2);
+        PdfPCell labelCell = new PdfPCell(new Phrase(label, labelFont));
+        labelCell.setColspan(labelColspan);
+        labelCell.setHorizontalAlignment(Element.ALIGN_RIGHT);
+        labelCell.setVerticalAlignment(Element.ALIGN_MIDDLE);
+        labelCell.setPaddingTop(4.0f);
+        labelCell.setPaddingBottom(4.0f);
+        labelCell.setPaddingRight(8f);
+        labelCell.setBorderColor(COLOR_BORDER);
+        labelCell.setBorderWidth(0.5f);
+        labelCell.setBackgroundColor(bgColor);
+        table.addCell(labelCell);
+
+        PdfPCell priceCell = new PdfPCell(new Phrase(rupees(originalTotal), leftAmountFont));
+        priceCell.setNoWrap(true);
+        priceCell.setColspan(1);
+        priceCell.setHorizontalAlignment(Element.ALIGN_RIGHT);
+        priceCell.setVerticalAlignment(Element.ALIGN_MIDDLE);
+        priceCell.setPaddingTop(4.0f);
+        priceCell.setPaddingBottom(4.0f);
+        priceCell.setPaddingLeft(2.0f);
+        priceCell.setPaddingRight(6.0f);
+        priceCell.setBorderColor(COLOR_BORDER);
+        priceCell.setBorderWidth(0.5f);
+        priceCell.setBackgroundColor(bgColor);
+        table.addCell(priceCell);
+
+        PdfPCell offerCell = new PdfPCell(new Phrase(rupees(offerTotal), rightAmountFont));
+        offerCell.setNoWrap(true);
+        offerCell.setColspan(1);
+        offerCell.setHorizontalAlignment(Element.ALIGN_RIGHT);
+        offerCell.setVerticalAlignment(Element.ALIGN_MIDDLE);
+        offerCell.setPaddingTop(4.0f);
+        offerCell.setPaddingBottom(4.0f);
+        offerCell.setPaddingLeft(4.0f);
+        offerCell.setPaddingRight(6.0f);
+        offerCell.setBorderColor(COLOR_BORDER);
+        offerCell.setBorderWidth(0.5f);
+        offerCell.setBackgroundColor(bgColor);
+        table.addCell(offerCell);
     }
 
     public static String formatSectionHeading(String text) {
@@ -1682,6 +2261,7 @@ public class QuotationPdfService {
         final String unitStr;
         final BigDecimal price;
         final BigDecimal offerPrice;
+        final String discountLabel;
 
         PdfItemData(String workType, String materialText, String specification, String imageUrl,
                     String sizeStr, String sqftStr, String unitStr, BigDecimal price, BigDecimal offerPrice) {
@@ -1694,6 +2274,7 @@ public class QuotationPdfService {
             this.unitStr = unitStr;
             this.price = price != null ? price : BigDecimal.ZERO;
             this.offerPrice = offerPrice != null ? offerPrice : this.price;
+            this.discountLabel = resolveOfferDiscountLabel(this.price, this.offerPrice);
         }
     }
 
@@ -1757,7 +2338,7 @@ public class QuotationPdfService {
         labelCell.setPaddingBottom(4.5f);
         labelCell.setPaddingRight(6f);
         labelCell.setBorderColor(COLOR_BORDER);
-        labelCell.setBorderWidth(0.5f);
+        labelCell.setBorderWidth(0.65f);
         labelCell.setBackgroundColor(COLOR_LIGHT_BG);
         table.addCell(labelCell);
 
@@ -1771,7 +2352,7 @@ public class QuotationPdfService {
         valCell.setPaddingLeft(2.0f);
         valCell.setPaddingRight(4.0f);
         valCell.setBorderColor(COLOR_BORDER);
-        valCell.setBorderWidth(0.5f);
+        valCell.setBorderWidth(0.65f);
         valCell.setBackgroundColor(COLOR_LIGHT_BG);
         table.addCell(valCell);
     }

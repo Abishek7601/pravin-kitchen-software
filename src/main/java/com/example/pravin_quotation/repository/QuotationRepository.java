@@ -25,6 +25,9 @@ public interface QuotationRepository extends JpaRepository<Quotation, Long> {
 
     boolean existsByQuotationNumber(String quotationNumber);
 
+    @Query("SELECT q.quotationNumber FROM Quotation q")
+    List<String> findAllQuotationNumbers();
+
     // Multi-grade child queries
     List<Quotation> findByParentIdOrderByIdAsc(Long parentId);
 
