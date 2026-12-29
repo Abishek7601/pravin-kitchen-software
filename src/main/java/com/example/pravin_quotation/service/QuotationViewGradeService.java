@@ -428,7 +428,9 @@ public class QuotationViewGradeService {
                     BigDecimal itemAmt = BigDecimal.ZERO;
                     BigDecimal originalPrice = BigDecimal.ZERO;
                     BigDecimal itemOfferPrice = BigDecimal.ZERO;
-                    String imageUrl = item.getImageUrl();
+                    String imageUrl = (item.getImageUrl() != null && !item.getImageUrl().isBlank())
+                            ? item.getImageUrl()
+                            : (item.getMaterial() != null ? item.getMaterial().getImageUrl() : null);
 
                     if (isAlreadyTargetGrade) {
                         Material m = item.getMaterial();
