@@ -99,6 +99,10 @@ public class QuotationPdfService {
     /*
      * Fonts for Rupee symbol, category emojis, and typography
      */
+    private BaseFont baseRegularWin;
+    private BaseFont baseBoldWin;
+    private BaseFont baseRegularUni;
+    private BaseFont baseBoldUni;
     private Font rupeeRegularFont;
     private Font rupeeFont;
     private Font rupeeBoldFont;
@@ -127,21 +131,45 @@ public class QuotationPdfService {
         this.quotationCalculationService = quotationCalculationService;
         this.quotationViewGradeService = quotationViewGradeService;
 
-        try {
-            BaseFont rupeeBaseFont = BaseFont.createFont(
-                    "C:/Windows/Fonts/arial.ttf",
-                    BaseFont.IDENTITY_H,
-                    BaseFont.EMBEDDED
-            );
-            rupeeRegularFont = new Font(rupeeBaseFont, 9.0f, Font.BOLD, COLOR_SLATE_DARK);
-            rupeeFont = new Font(rupeeBaseFont, 9.2f, Font.BOLD, COLOR_SLATE_DARK);
-            rupeeBoldFont = new Font(rupeeBaseFont, 9.4f, Font.BOLD, COLOR_SLATE_DARK);
-            rupeeOfferFont = new Font(rupeeBaseFont, 9.2f, Font.BOLD, COLOR_GOLD_ACCENT);
-            rupeeGoldBoldFont = new Font(rupeeBaseFont, 10.5f, Font.BOLD, COLOR_HEADER_TEXT);
+        initPdfFonts();
+    }
+
+    private void initPdfFonts() {
+        String[] regularCandidates = {
+                "fonts/DejaVuSansCondensed.ttf",
+                "/usr/share/fonts/truetype/dejavu/DejaVuSansCondensed.ttf",
+                "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+                "C:/Windows/Fonts/arial.ttf"
+        };
+        String[] boldCandidates = {
+                "fonts/DejaVuSansCondensed-Bold.ttf",
+                "/usr/share/fonts/truetype/dejavu/DejaVuSansCondensed-Bold.ttf",
+                "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+                "C:/Windows/Fonts/arialbd.ttf"
+        };
+
+        baseRegularWin = tryLoadFont(regularCandidates, BaseFont.WINANSI);
+        baseRegularUni = tryLoadFont(regularCandidates, BaseFont.IDENTITY_H);
+        baseBoldWin = tryLoadFont(boldCandidates, BaseFont.WINANSI);
+        baseBoldUni = tryLoadFont(boldCandidates, BaseFont.IDENTITY_H);
+
+        boolean hasBoldWin = baseBoldWin != null;
+        boolean hasBoldUni = baseBoldUni != null;
+        if (!hasBoldWin) baseBoldWin = baseRegularWin;
+        if (!hasBoldUni) baseBoldUni = baseRegularUni;
+
+        if (baseRegularUni != null && baseRegularUni.charExists(0x20B9)) {
+            BaseFont amtFont = hasBoldUni ? baseBoldUni : baseRegularUni;
+            int amtBoldStyle = hasBoldUni ? Font.NORMAL : Font.BOLD;
+            rupeeRegularFont = new Font(baseRegularUni, 9.0f, Font.NORMAL, COLOR_SLATE_DARK);
+            rupeeFont = new Font(baseRegularUni, 9.2f, Font.NORMAL, COLOR_SLATE_DARK);
+            rupeeBoldFont = new Font(amtFont, 9.4f, amtBoldStyle, COLOR_SLATE_DARK);
+            rupeeOfferFont = new Font(amtFont, 9.2f, amtBoldStyle, COLOR_GOLD_ACCENT);
+            rupeeGoldBoldFont = new Font(amtFont, 10.5f, amtBoldStyle, COLOR_HEADER_TEXT);
             hasUnicodeRupee = true;
-        } catch (Exception e) {
-            rupeeRegularFont = new Font(Font.HELVETICA, 9.0f, Font.BOLD, COLOR_SLATE_DARK);
-            rupeeFont = new Font(Font.HELVETICA, 9.2f, Font.BOLD, COLOR_SLATE_DARK);
+        } else {
+            rupeeRegularFont = new Font(Font.HELVETICA, 9.0f, Font.NORMAL, COLOR_SLATE_DARK);
+            rupeeFont = new Font(Font.HELVETICA, 9.2f, Font.NORMAL, COLOR_SLATE_DARK);
             rupeeBoldFont = new Font(Font.HELVETICA, 9.4f, Font.BOLD, COLOR_SLATE_DARK);
             rupeeOfferFont = new Font(Font.HELVETICA, 9.2f, Font.BOLD, COLOR_GOLD_ACCENT);
             rupeeGoldBoldFont = new Font(Font.HELVETICA, 10.5f, Font.BOLD, COLOR_HEADER_TEXT);
