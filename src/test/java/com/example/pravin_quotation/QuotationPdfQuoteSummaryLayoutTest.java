@@ -241,9 +241,9 @@ public class QuotationPdfQuoteSummaryLayoutTest {
             assertTrue(normalized.contains("6,916.00"), "5% Offer Price 6,916.00 missing");
             assertTrue(normalized.contains("10,000.00"), "Original Amount 10,000.00 missing");
             assertTrue(normalized.contains("9,000.00"), "Offer Price 9,000.00 missing");
-            assertEquals(5, countOccurrences(normalized, "-5%"), "All 5 rows must display -5% chip");
-            assertEquals(5, countOccurrences(normalized, "-10%"), "All 5 rows must display -10% chip");
-            assertEquals(5, countOccurrences(normalized, "None"), "All 5 rows must display None chip");
+            assertEquals(0, countOccurrences(normalized, "-5%"), "Discount -5% labels must be removed from PDF");
+            assertEquals(0, countOccurrences(normalized, "-10%"), "Discount -10% labels must be removed from PDF");
+            assertEquals(0, countOccurrences(normalized, "None"), "Discount None labels must be removed from PDF");
             assertTrue(normalized.contains("GRAND TOTAL"));
             assertTrue(normalized.contains("32,218.30"));
 
@@ -468,9 +468,9 @@ public class QuotationPdfQuoteSummaryLayoutTest {
             assertFalse(page2.contains("3 HINGED"), "S.No. must not be on the same row as Work Type heading");
             assertFalse(page2.contains("4 SLIDING"), "S.No. must not be on the same row as Work Type heading");
             assertFalse(page2.contains("5 MDF"), "Only 4 material rows should be numbered 1..4");
-            assertEquals(4, countOccurrences(page2, "-5%"), "All 4 rows must display -5% chip");
-            assertEquals(4, countOccurrences(page2, "-10%"), "All 4 rows must display -10% chip");
-            assertEquals(4, countOccurrences(page2, "None"), "All 4 rows must display None chip");
+            assertEquals(0, countOccurrences(page2, "-5%"), "Discount -5% labels must be removed from PDF");
+            assertEquals(0, countOccurrences(page2, "-10%"), "Discount -10% labels must be removed from PDF");
+            assertEquals(0, countOccurrences(page2, "None"), "Discount None labels must be removed from PDF");
             assertTrue(page2.contains("Payment Terms:"));
             reader.close();
         }
