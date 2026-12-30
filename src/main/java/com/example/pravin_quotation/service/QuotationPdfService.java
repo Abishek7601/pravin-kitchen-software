@@ -165,17 +165,17 @@ public class QuotationPdfService {
                 BaseFont.IDENTITY_H
         );
         if (rupeeBaseFont != null && rupeeBaseFont.charExists(0x20B9)) {
-            rupeeRegularFont = new Font(rupeeBaseFont, 9.0f, Font.BOLD, COLOR_SLATE_DARK);
+            rupeeRegularFont = new Font(rupeeBaseFont, 9.0f, Font.NORMAL, Color.BLACK);
             rupeeFont = new Font(rupeeBaseFont, 9.2f, Font.BOLD, COLOR_SLATE_DARK);
             rupeeBoldFont = new Font(rupeeBaseFont, 9.4f, Font.BOLD, COLOR_SLATE_DARK);
-            rupeeOfferFont = new Font(rupeeBaseFont, 9.2f, Font.BOLD, Color.BLACK);
+            rupeeOfferFont = new Font(rupeeBaseFont, 9.2f, Font.NORMAL, Color.BLACK);
             rupeeGoldBoldFont = new Font(rupeeBaseFont, 10.5f, Font.BOLD, COLOR_HEADER_TEXT);
             hasUnicodeRupee = true;
         } else {
-            rupeeRegularFont = new Font(Font.HELVETICA, 9.0f, Font.BOLD, COLOR_SLATE_DARK);
+            rupeeRegularFont = new Font(Font.HELVETICA, 9.0f, Font.NORMAL, Color.BLACK);
             rupeeFont = new Font(Font.HELVETICA, 9.2f, Font.BOLD, COLOR_SLATE_DARK);
             rupeeBoldFont = new Font(Font.HELVETICA, 9.4f, Font.BOLD, COLOR_SLATE_DARK);
-            rupeeOfferFont = new Font(Font.HELVETICA, 9.2f, Font.BOLD, Color.BLACK);
+            rupeeOfferFont = new Font(Font.HELVETICA, 9.2f, Font.NORMAL, Color.BLACK);
             rupeeGoldBoldFont = new Font(Font.HELVETICA, 10.5f, Font.BOLD, COLOR_HEADER_TEXT);
             hasUnicodeRupee = false;
         }
@@ -2050,7 +2050,7 @@ public class QuotationPdfService {
         applyHorizontalCellBorders(labelCell, true, false, COLOR_GOLD_ACCENT, 1.4f, COLOR_GOLD_ACCENT, 1.8f);
         table.addCell(labelCell);
 
-        PdfPCell amtCell = new PdfPCell(new Phrase(rupees(totalOriginal), rupeeBoldFont));
+        PdfPCell amtCell = new PdfPCell(new Phrase(rupees(totalOriginal), rupeeRegularFont));
         amtCell.setNoWrap(true);
         amtCell.setHorizontalAlignment(Element.ALIGN_LEFT);
         amtCell.setVerticalAlignment(Element.ALIGN_MIDDLE);
