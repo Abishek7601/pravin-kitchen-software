@@ -172,8 +172,8 @@ public class QuotationPdfService {
             rupeeGoldBoldFont = new Font(rupeeBaseFont, 10.5f, Font.BOLD, COLOR_HEADER_TEXT);
             hasUnicodeRupee = true;
         } else {
-            rupeeRegularFont = new Font(Font.HELVETICA, 9.0f, Font.BOLD, COLOR_SLATE_DARK);
-            rupeeFont = new Font(Font.HELVETICA, 9.2f, Font.BOLD, COLOR_SLATE_DARK);
+            rupeeRegularFont = new Font(Font.HELVETICA, 9.0f, Font.NORMAL, COLOR_SLATE_DARK);
+            rupeeFont = new Font(Font.HELVETICA, 9.2f, Font.NORMAL, COLOR_SLATE_DARK);
             rupeeBoldFont = new Font(Font.HELVETICA, 9.4f, Font.BOLD, COLOR_SLATE_DARK);
             rupeeOfferFont = new Font(Font.HELVETICA, 9.2f, Font.BOLD, Color.BLACK);
             rupeeGoldBoldFont = new Font(Font.HELVETICA, 10.5f, Font.BOLD, COLOR_HEADER_TEXT);
