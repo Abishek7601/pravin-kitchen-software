@@ -631,8 +631,12 @@ public class QuotationPdfQuoteSummaryLayoutTest {
             PdfTextExtractor extractor = new PdfTextExtractor(reader);
             String page2 = extractor.getTextFromPage(2).replaceAll("\\s+", " ").trim();
             String page3 = extractor.getTextFromPage(3).replaceAll("\\s+", " ").trim();
+            String page4 = extractor.getTextFromPage(4).replaceAll("\\s+", " ").trim();
             assertTrue(page2.contains("# ROOM MATERIAL SIZE SQ.FT AMOUNT OFFER PRICE"), "Page 2 must start with full table headers");
-            assertTrue(page3.contains("# ROOM MATERIAL SIZE SQ.FT AMOUNT OFFER PRICE"), "Continuation Page 3 must repeat full table headers: " + page3);
+            assertFalse(page3.contains("# ROOM MATERIAL SIZE SQ.FT AMOUNT OFFER PRICE"), "Continuation Page 3 must NOT repeat table column headers: " + page3);
+            assertFalse(page4.contains("# ROOM MATERIAL SIZE SQ.FT AMOUNT OFFER PRICE"), "Continuation Page 4 must NOT repeat table column headers: " + page4);
+            assertFalse(page3.contains("1ST FLOOR"), "Continuation Page 3 must NOT repeat 1ST FLOOR heading: " + page3);
+            assertFalse(page4.contains("2ND FLOOR"), "Continuation Page 4 must NOT repeat 2ND FLOOR heading: " + page4);
 
             StringBuilder allSummary = new StringBuilder();
             for (int p = 2; p <= numPages - 6; p++) {
@@ -641,9 +645,11 @@ public class QuotationPdfQuoteSummaryLayoutTest {
                 allSummary.append(pageTxt).append(" ");
             }
             String fullSummary = allSummary.toString();
-            assertTrue(fullSummary.contains("GROUND FLOOR"));
-            assertTrue(fullSummary.contains("1ST FLOOR"));
-            assertTrue(fullSummary.contains("2ND FLOOR"));
+            assertEquals(1, countOccurrences(fullSummary, "# ROOM MATERIAL SIZE SQ.FT AMOUNT OFFER PRICE"),
+                    "Table column headers must appear only once across all pages");
+            assertEquals(1, countOccurrences(fullSummary, "GROUND FLOOR"), "GROUND FLOOR heading must appear once");
+            assertEquals(1, countOccurrences(fullSummary, "1ST FLOOR"), "1ST FLOOR heading must appear once");
+            assertEquals(1, countOccurrences(fullSummary, "2ND FLOOR"), "2ND FLOOR heading must appear once");
             assertTrue(fullSummary.contains("🍳 MODULAR KITCHEN 1"));
             assertTrue(fullSummary.contains("🍳 MODULAR KITCHEN 2"));
             assertTrue(fullSummary.contains("🛏 BEDROOM 1"));

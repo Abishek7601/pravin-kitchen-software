@@ -74,13 +74,12 @@ public class QuotationPdfService {
     private static final Color COLOR_GOLD = new Color(168, 123, 46);        // #A87B2E Warm Gold accent lines & section borders
     private static final Color COLOR_HEADER_TEXT = new Color(245, 207, 83); // #F5CF53 Yellow/Gold header font
     private static final Color COLOR_LIGHT_BG = new Color(248, 250, 250);   // #F8FAFA Summary row fill & terms box
-    private static final Color COLOR_TABLE_HEAD_BG = new Color(238, 244, 243); // #EEF4F3 Light mint-slate table header
-    private static final Color COLOR_TABLE_HEAD_TEXT = new Color(30, 41, 59);  // #1E293B Table header text
     private static final Color COLOR_FLOOR_BG = new Color(253, 251, 247);      // #FDFBF7 Floor heading & Grand Total bg
     private static final Color COLOR_FLOOR_BORDER = new Color(134, 152, 146);  // #869892 Crisp floor divider shade
     private static final Color COLOR_CAT_BG = Color.WHITE;                     // #FFFFFF Category heading bg
     private static final Color COLOR_ROW_BORDER = new Color(134, 152, 146);    // #869892 Crisp subtle dark green-grey row/col borders
     private static final Color COLOR_OUTER_BORDER = new Color(102, 122, 116);  // #667A74 Darker subtle green-grey outer & header/subtotal borders
+    private static final Color COLOR_WORKTYPE_BORDER = new Color(71, 85, 105); // #475569 Crisp dark grey Work Type section start/end border
     private static final Color COLOR_GOLD_ACCENT = new Color(170, 122, 54);    // #AA7A36 Warm gold/brown accent & borders
     private static final Color COLOR_GRAND_LABEL = new Color(146, 64, 14);     // #92400E Grand Total label brown
     private static final Color COLOR_SLATE_DARK = new Color(30, 41, 59);       // #1E293B Primary dark slate text
@@ -99,6 +98,10 @@ public class QuotationPdfService {
     /*
      * Fonts for Rupee symbol, category emojis, and typography
      */
+    private BaseFont baseRegularWin;
+    private BaseFont baseBoldWin;
+    private BaseFont baseRegularUni;
+    private BaseFont baseBoldUni;
     private Font rupeeRegularFont;
     private Font rupeeFont;
     private Font rupeeBoldFont;
@@ -127,19 +130,48 @@ public class QuotationPdfService {
         this.quotationCalculationService = quotationCalculationService;
         this.quotationViewGradeService = quotationViewGradeService;
 
-        try {
-            BaseFont rupeeBaseFont = BaseFont.createFont(
-                    "C:/Windows/Fonts/arial.ttf",
-                    BaseFont.IDENTITY_H,
-                    BaseFont.EMBEDDED
-            );
+        initPdfFonts();
+    }
+
+    private void initPdfFonts() {
+        String[] regularCandidates = {
+                "fonts/DejaVuSansCondensed.ttf",
+                "/usr/share/fonts/truetype/dejavu/DejaVuSansCondensed.ttf",
+                "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+                "C:/Windows/Fonts/arial.ttf"
+        };
+        String[] boldCandidates = {
+                "fonts/DejaVuSansCondensed-Bold.ttf",
+                "/usr/share/fonts/truetype/dejavu/DejaVuSansCondensed-Bold.ttf",
+                "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+                "C:/Windows/Fonts/arialbd.ttf"
+        };
+
+        baseRegularWin = tryLoadFont(regularCandidates, BaseFont.WINANSI);
+        baseRegularUni = tryLoadFont(regularCandidates, BaseFont.IDENTITY_H);
+        baseBoldWin = tryLoadFont(boldCandidates, BaseFont.WINANSI);
+        baseBoldUni = tryLoadFont(boldCandidates, BaseFont.IDENTITY_H);
+
+        if (baseBoldWin == null) baseBoldWin = baseRegularWin;
+        if (baseBoldUni == null) baseBoldUni = baseRegularUni;
+
+        BaseFont rupeeBaseFont = tryLoadFont(
+                new String[]{
+                        "C:/Windows/Fonts/arial.ttf",
+                        "fonts/DejaVuSansCondensed.ttf",
+                        "/usr/share/fonts/truetype/dejavu/DejaVuSansCondensed.ttf",
+                        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
+                },
+                BaseFont.IDENTITY_H
+        );
+        if (rupeeBaseFont != null && rupeeBaseFont.charExists(0x20B9)) {
             rupeeRegularFont = new Font(rupeeBaseFont, 9.0f, Font.BOLD, COLOR_SLATE_DARK);
             rupeeFont = new Font(rupeeBaseFont, 9.2f, Font.BOLD, COLOR_SLATE_DARK);
             rupeeBoldFont = new Font(rupeeBaseFont, 9.4f, Font.BOLD, COLOR_SLATE_DARK);
             rupeeOfferFont = new Font(rupeeBaseFont, 9.2f, Font.BOLD, COLOR_GOLD_ACCENT);
             rupeeGoldBoldFont = new Font(rupeeBaseFont, 10.5f, Font.BOLD, COLOR_HEADER_TEXT);
             hasUnicodeRupee = true;
-        } catch (Exception e) {
+        } else {
             rupeeRegularFont = new Font(Font.HELVETICA, 9.0f, Font.BOLD, COLOR_SLATE_DARK);
             rupeeFont = new Font(Font.HELVETICA, 9.2f, Font.BOLD, COLOR_SLATE_DARK);
             rupeeBoldFont = new Font(Font.HELVETICA, 9.4f, Font.BOLD, COLOR_SLATE_DARK);
@@ -148,16 +180,13 @@ public class QuotationPdfService {
             hasUnicodeRupee = false;
         }
 
-        try {
-            BaseFont emojiBaseFont = BaseFont.createFont(
-                    "C:/Windows/Fonts/seguiemj.ttf",
-                    BaseFont.IDENTITY_H,
-                    BaseFont.EMBEDDED
-            );
-            categoryEmojiFont = new Font(emojiBaseFont, 9.6f, Font.NORMAL, COLOR_GOLD_ACCENT);
-        } catch (Exception e) {
-            categoryEmojiFont = null;
-        }
+        BaseFont emojiBaseFont = tryLoadFont(
+                new String[]{"C:/Windows/Fonts/seguiemj.ttf"},
+                BaseFont.IDENTITY_H
+        );
+        categoryEmojiFont = emojiBaseFont != null
+                ? new Font(emojiBaseFont, 9.6f, Font.NORMAL, COLOR_GOLD_ACCENT)
+                : null;
     }
 
     private BaseFont tryLoadFont(String[] candidates, String encoding) {
@@ -912,12 +941,14 @@ public class QuotationPdfService {
             isFirstTable = false;
         }
 
-        int lastTableHeaderPage = -1;
+        int lastRenderedPage = -1;
+        int floorIdx = 0;
         for (java.util.Map.Entry<String, List<PdfRoomGroup>> floorEntry : roomsByFloor.entrySet()) {
             List<PdfRoomGroup> floorRooms = floorEntry.getValue();
             String floorDisplayName = floorRooms.get(0).floorName;
             boolean isFloorStart = true;
-            int lastFloorHeadingPage = -1;
+            boolean isFirstFloor = (floorIdx == 0);
+            floorIdx++;
 
             for (PdfRoomGroup rg : floorRooms) {
                 for (java.util.Map.Entry<String, List<PdfItemData>> catEntry : rg.categories.entrySet()) {
@@ -956,13 +987,12 @@ public class QuotationPdfService {
                                     : "-";
                             sameWorkTypeFollows = fullWorkType.equalsIgnoreCase(nextWorkType);
                         }
-                        boolean nextWorkTypeInCategoryFollows = (itemPos + 1 < catItems.size()) && !sameWorkTypeFollows;
                         Color rowBottomColor = sameWorkTypeFollows
                                 ? Color.WHITE
-                                : (nextWorkTypeInCategoryFollows ? COLOR_OUTER_BORDER : COLOR_ROW_BORDER);
+                                : COLOR_WORKTYPE_BORDER;
                         float rowBottomWidth = sameWorkTypeFollows
                                 ? 0f
-                                : (nextWorkTypeInCategoryFollows ? 0.9f : 0.65f);
+                                : 0.85f;
 
                         PdfPTable rowTable = createSectionTable(numColumns, columnWidths);
                         boolean addedHeadersInThisRow = false;
@@ -1009,42 +1039,37 @@ public class QuotationPdfService {
                         rowTable.calculateHeights(true);
                         float rowHeight = rowTable.getTotalHeight();
                         float extraReserve = 12f;
+                        float floorGap = (!isFirstFloor && addedFloorHeadingInThisRow) ? 8.0f : 0f;
 
                         float availableSpace = writer.getVerticalPosition(false) - document.bottom();
                         float fullPageHeight = document.top() - document.bottom();
 
-                        if (availableSpace < rowHeight + extraReserve && availableSpace < fullPageHeight - 50f) {
+                        if (availableSpace < rowHeight + floorGap + extraReserve && availableSpace < fullPageHeight - 50f) {
                             document.newPage();
                         }
 
                         int currentPage = writer.getPageNumber();
-                        boolean needContHeader = (!addedHeadersInThisRow && currentPage > lastTableHeaderPage);
-                        boolean needContFloor = (!addedFloorHeadingInThisRow && currentPage > lastFloorHeadingPage);
+                        boolean isContinuationPageTop = (lastRenderedPage != -1 && currentPage > lastRenderedPage);
+                        if (floorGap > 0f && !isContinuationPageTop) {
+                            rowTable.setSpacingBefore(floorGap);
+                        }
                         boolean needContCat = (!addedCategoryHeadingInThisRow && currentPage > lastCategoryHeadingPage);
-                        if (needContHeader || needContFloor || needContCat) {
+                        if (needContCat) {
                             PdfPTable contTable = createSectionTable(numColumns, columnWidths);
-                            if (needContHeader) {
-                                addTableHeaders(contTable, showSize, showSqft);
-                                lastTableHeaderPage = currentPage;
-                            }
-                            if (needContFloor) {
-                                addFloorHeadingRow(contTable, floorDisplayName);
-                                lastFloorHeadingPage = currentPage;
-                            }
-                            if (needContCat) {
-                                addCategoryHeadingRow(contTable, displayCatEmoji, displayCatName);
-                                lastCategoryHeadingPage = currentPage;
-                            }
+                            addCategoryHeadingRow(contTable, displayCatEmoji, displayCatName, isContinuationPageTop);
+                            lastCategoryHeadingPage = currentPage;
                             document.add(contTable);
+                        } else if (isContinuationPageTop && !addedHeadersInThisRow && !addedFloorHeadingInThisRow && rowTable.getRow(0) != null) {
+                            for (PdfPCell c : rowTable.getRow(0).getCells()) {
+                                if (c != null) {
+                                    c.setBorderWidthTop(0.85f);
+                                    c.setBorderColorTop(COLOR_OUTER_BORDER);
+                                }
+                            }
                         }
 
                         document.add(rowTable);
-                        if (addedHeadersInThisRow) {
-                            lastTableHeaderPage = currentPage;
-                        }
-                        if (addedFloorHeadingInThisRow) {
-                            lastFloorHeadingPage = currentPage;
-                        }
+                        lastRenderedPage = writer.getPageNumber();
                         if (addedCategoryHeadingInThisRow) {
                             lastCategoryHeadingPage = currentPage;
                         }
@@ -1509,12 +1534,12 @@ public class QuotationPdfService {
     }
 
     private void addHeaderCell(PdfPTable table, String text, int alignment, boolean noWrap, float paddingLeft, float paddingRight, boolean isFirstCol, boolean isLastCol) {
-        Font headerFont = new Font(Font.HELVETICA, 8.5f, Font.BOLD, COLOR_TABLE_HEAD_TEXT);
+        Font headerFont = new Font(Font.HELVETICA, 8.5f, Font.BOLD, COLOR_HEADER_TEXT);
         PdfPCell cell = new PdfPCell(new Phrase(safe(text), headerFont));
         if (noWrap) {
             cell.setNoWrap(true);
         }
-        cell.setBackgroundColor(COLOR_TABLE_HEAD_BG);
+        cell.setBackgroundColor(COLOR_HEADER_BG);
         cell.setHorizontalAlignment(alignment);
         cell.setVerticalAlignment(Element.ALIGN_MIDDLE);
         cell.setPaddingTop(6.0f);
@@ -2059,6 +2084,10 @@ public class QuotationPdfService {
     }
 
     private void addCategoryHeadingRow(PdfPTable table, String emoji, String categoryName) {
+        addCategoryHeadingRow(table, emoji, categoryName, false);
+    }
+
+    private void addCategoryHeadingRow(PdfPTable table, String emoji, String categoryName, boolean drawTopBorder) {
         Font catFont;
         try {
             BaseFont arialBold = BaseFont.createFont("C:/Windows/Fonts/arialbd.ttf", BaseFont.IDENTITY_H, BaseFont.EMBEDDED);
@@ -2083,7 +2112,14 @@ public class QuotationPdfService {
         cell.setPaddingTop(4.5f);
         cell.setPaddingBottom(4.5f);
         cell.setPaddingLeft(8.0f);
-        applyHorizontalCellBorders(cell, true, true, COLOR_CAT_BG, 0f, COLOR_ROW_BORDER, 0.7f);
+        applyHorizontalCellBorders(
+                cell,
+                true,
+                true,
+                drawTopBorder ? COLOR_OUTER_BORDER : COLOR_CAT_BG,
+                drawTopBorder ? 0.85f : 0f,
+                COLOR_ROW_BORDER,
+                0.7f);
         table.addCell(cell);
     }
 
@@ -2107,11 +2143,11 @@ public class QuotationPdfService {
         cell.setHorizontalAlignment(Element.ALIGN_LEFT);
         cell.setVerticalAlignment(Element.ALIGN_MIDDLE);
         cell.setPaddingTop(4.5f);
-        cell.setPaddingBottom(1.5f);
+        cell.setPaddingBottom(3.5f);
         cell.setPaddingLeft(4.5f);
         cell.setPaddingRight(4.5f);
         cell.setBackgroundColor(Color.WHITE);
-        applyHorizontalCellBorders(cell, isFirstCol, isLastCol, Color.WHITE, 0f, Color.WHITE, 0f);
+        applyHorizontalCellBorders(cell, isFirstCol, isLastCol, Color.WHITE, 0f, COLOR_WORKTYPE_BORDER, 0.85f);
         table.addCell(cell);
     }
 
