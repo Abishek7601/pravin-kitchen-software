@@ -168,14 +168,14 @@ public class QuotationPdfService {
             rupeeRegularFont = new Font(rupeeBaseFont, 9.0f, Font.BOLD, COLOR_SLATE_DARK);
             rupeeFont = new Font(rupeeBaseFont, 9.2f, Font.BOLD, COLOR_SLATE_DARK);
             rupeeBoldFont = new Font(rupeeBaseFont, 9.4f, Font.BOLD, COLOR_SLATE_DARK);
-            rupeeOfferFont = new Font(rupeeBaseFont, 9.2f, Font.BOLD, COLOR_GOLD_ACCENT);
+            rupeeOfferFont = new Font(rupeeBaseFont, 9.2f, Font.BOLD, Color.BLACK);
             rupeeGoldBoldFont = new Font(rupeeBaseFont, 10.5f, Font.BOLD, COLOR_HEADER_TEXT);
             hasUnicodeRupee = true;
         } else {
             rupeeRegularFont = new Font(Font.HELVETICA, 9.0f, Font.BOLD, COLOR_SLATE_DARK);
             rupeeFont = new Font(Font.HELVETICA, 9.2f, Font.BOLD, COLOR_SLATE_DARK);
             rupeeBoldFont = new Font(Font.HELVETICA, 9.4f, Font.BOLD, COLOR_SLATE_DARK);
-            rupeeOfferFont = new Font(Font.HELVETICA, 9.2f, Font.BOLD, COLOR_GOLD_ACCENT);
+            rupeeOfferFont = new Font(Font.HELVETICA, 9.2f, Font.BOLD, Color.BLACK);
             rupeeGoldBoldFont = new Font(Font.HELVETICA, 10.5f, Font.BOLD, COLOR_HEADER_TEXT);
             hasUnicodeRupee = false;
         }
@@ -1032,7 +1032,7 @@ public class QuotationPdfService {
                             addSummaryBodyCell(rowTable, it.sqftStr, Element.ALIGN_CENTER, true, 8.8f, false, COLOR_SLATE_MID, false, false, rowBottomColor, rowBottomWidth);
                         }
                         addSummaryRupeeCell(rowTable, rupees(it.price), rupeeRegularFont, false, false, rowBottomColor, rowBottomWidth);
-                        addSummaryOfferPriceCell(rowTable, rupees(it.offerPrice), it.discountLabel, false, true, rowBottomColor, rowBottomWidth);
+                        addSummaryRupeeCell(rowTable, rupees(it.offerPrice), rupeeOfferFont, false, true, rowBottomColor, rowBottomWidth);
 
                         rowTable.setKeepTogether(true);
                         rowTable.setTotalWidth(document.right() - document.left());
@@ -1619,122 +1619,6 @@ public class QuotationPdfService {
         cell.setBackgroundColor(Color.WHITE);
         applyHorizontalCellBorders(cell, isFirstCol, isLastCol, Color.WHITE, 0f, bottomColor, bottomWidth);
         table.addCell(cell);
-    }
-
-    private void addSummaryOfferPriceCell(
-            PdfPTable table,
-            String offerText,
-            String discountLabel,
-            boolean isFirstCol,
-            boolean isLastCol,
-            Color bottomColor,
-            float bottomWidth) {
-        PdfPCell cell = new PdfPCell();
-        cell.setUseAscender(true);
-        cell.setUseDescender(true);
-        cell.setHorizontalAlignment(Element.ALIGN_LEFT);
-        cell.setVerticalAlignment(Element.ALIGN_TOP);
-        cell.setPaddingTop(5.0f);
-        cell.setPaddingBottom(5.0f);
-        cell.setPaddingLeft(4.5f);
-        cell.setPaddingRight(4.5f);
-        cell.setBackgroundColor(Color.WHITE);
-        applyHorizontalCellBorders(cell, isFirstCol, isLastCol, Color.WHITE, 0f, bottomColor, bottomWidth);
-
-        Paragraph pricePar = new Paragraph(safe(offerText), rupeeOfferFont);
-        pricePar.setLeading(11.0f);
-        pricePar.setAlignment(Element.ALIGN_LEFT);
-        cell.addElement(pricePar);
-
-        String badgeText = (discountLabel == null || discountLabel.isBlank()) ? "None" : discountLabel.trim();
-        PdfPTable badgeTable = new PdfPTable(5);
-        try {
-            badgeTable.setTotalWidth(new float[]{17.0f, 2.0f, 21.5f, 2.0f, 22.5f});
-        } catch (Exception ignored) {
-            badgeTable.setTotalWidth(65f);
-        }
-        badgeTable.setLockedWidth(true);
-        badgeTable.setHorizontalAlignment(Element.ALIGN_LEFT);
-        badgeTable.setSpacingBefore(3.0f);
-        badgeTable.setSpacingAfter(0f);
-
-        addDiscountChipCell(badgeTable, "-5%", "-5%".equals(badgeText));
-        addDiscountChipSpacer(badgeTable);
-        addDiscountChipCell(badgeTable, "-10%", "-10%".equals(badgeText));
-        addDiscountChipSpacer(badgeTable);
-        addDiscountChipCell(badgeTable, "None", "None".equals(badgeText));
-
-        cell.addElement(badgeTable);
-        table.addCell(cell);
-    }
-
-    private void addDiscountChipCell(PdfPTable badgeTable, String label, boolean selected) {
-        Font chipFont = new Font(
-                Font.HELVETICA,
-                6.0f,
-                Font.BOLD,
-                selected ? Color.WHITE : COLOR_SLATE_DARK);
-        PdfPCell chip = new PdfPCell(new Phrase(label, chipFont));
-        chip.setNoWrap(true);
-        chip.setBorder(Rectangle.NO_BORDER);
-        chip.setFixedHeight(11.0f);
-        chip.setUseAscender(true);
-        chip.setUseDescender(true);
-        chip.setHorizontalAlignment(Element.ALIGN_CENTER);
-        chip.setVerticalAlignment(Element.ALIGN_MIDDLE);
-        chip.setPaddingTop(0.5f);
-        chip.setPaddingBottom(0.5f);
-        chip.setPaddingLeft(1.0f);
-        chip.setPaddingRight(1.0f);
-
-        final Color fillColor = selected ? COLOR_GOLD_ACCENT : new Color(248, 250, 252);
-        final Color strokeColor = selected ? new Color(146, 95, 28) : new Color(203, 213, 225);
-        final float strokeWidth = selected ? 0.7f : 0.55f;
-        chip.setCellEvent(new PdfPCellEvent() {
-            @Override
-            public void cellLayout(PdfPCell c, Rectangle position, PdfContentByte[] canvases) {
-                PdfContentByte canvas = canvases[PdfPTable.BACKGROUNDCANVAS];
-                canvas.saveState();
-                float x = position.getLeft() + 0.35f;
-                float y = position.getBottom() + 0.35f;
-                float w = Math.max(1.0f, position.getWidth() - 0.7f);
-                float h = Math.max(1.0f, position.getHeight() - 0.7f);
-                float radius = Math.min(3.5f, h / 2.2f);
-                canvas.setColorFill(fillColor);
-                canvas.setColorStroke(strokeColor);
-                canvas.setLineWidth(strokeWidth);
-                canvas.roundRectangle(x, y, w, h, radius);
-                canvas.fillStroke();
-                canvas.restoreState();
-            }
-        });
-        badgeTable.addCell(chip);
-    }
-
-    private void addDiscountChipSpacer(PdfPTable badgeTable) {
-        PdfPCell spacer = new PdfPCell(new Phrase(""));
-        spacer.setBorder(Rectangle.NO_BORDER);
-        spacer.setBackgroundColor(Color.WHITE);
-        spacer.setPadding(0f);
-        badgeTable.addCell(spacer);
-    }
-
-    private static String resolveOfferDiscountLabel(BigDecimal originalAmount, BigDecimal offerPrice) {
-        if (originalAmount == null || originalAmount.compareTo(BigDecimal.ZERO) <= 0
-                || offerPrice == null || offerPrice.compareTo(BigDecimal.ZERO) <= 0
-                || offerPrice.compareTo(originalAmount) >= 0) {
-            return "None";
-        }
-        BigDecimal ratio = offerPrice.divide(originalAmount, 6, RoundingMode.HALF_UP);
-        long pct = Math.round((1.0d - ratio.doubleValue()) * 100.0d);
-        if (pct == 5L) {
-            return "-5%";
-        } else if (pct == 10L) {
-            return "-10%";
-        } else if (pct > 0L) {
-            return "-" + pct + "%";
-        }
-        return "None";
     }
 
     private void applyHorizontalCellBorders(
@@ -2400,7 +2284,6 @@ public class QuotationPdfService {
         final String unitStr;
         final BigDecimal price;
         final BigDecimal offerPrice;
-        final String discountLabel;
 
         PdfItemData(String workType, String materialText, String specification, String imageUrl,
                     String sizeStr, String sqftStr, String unitStr, BigDecimal price, BigDecimal offerPrice) {
@@ -2413,7 +2296,6 @@ public class QuotationPdfService {
             this.unitStr = unitStr;
             this.price = price != null ? price : BigDecimal.ZERO;
             this.offerPrice = offerPrice != null ? offerPrice : this.price;
-            this.discountLabel = resolveOfferDiscountLabel(this.price, this.offerPrice);
         }
     }
 
