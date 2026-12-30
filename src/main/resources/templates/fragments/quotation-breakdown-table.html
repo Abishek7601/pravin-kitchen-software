@@ -29,7 +29,6 @@
                     <td th:colspan="${9 + ((quote.showSize == null || quote.showSize) ? 1 : 0) + ((quote.showSqft == null || quote.showSqft) ? 1 : 0)}">
                         <div class="room-group-banner">
                             <div class="room-group-title">
-                                <span class="room-badge" th:text="'Room #' + ${roomStat.count}">Room #1</span>
                                 <span class="room-floor-tag" th:text="${room.floor}">Ground Floor</span>
                                 <span class="room-sep">•</span>
                                 <strong class="room-name-tag" th:text="${room.room}">Kitchen</strong>

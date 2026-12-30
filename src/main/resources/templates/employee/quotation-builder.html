@@ -1443,6 +1443,16 @@
             return existing;
         }
 
+        function formatBuilderSizeDisplay(formula, length, width, height) {
+            const f = (formula || '').toUpperCase();
+            if (f.includes('+') || f.includes('(L + W)')) {
+                return `(L:${length} + W:${width}) \u00d7 H:${height}`;
+            } else if (f.includes('H')) {
+                return `L:${length} \u00d7 H:${height}`;
+            }
+            return `L:${length} \u00d7 W:${width}`;
+        }
+
         function calculateBuilderLineSummary(item, size) {
             const mType = (item.measurementType || (item.unit === 'Quantity' ? 'QUANTITY' : (item.unit === 'Files' ? 'FILES' : (item.unit === 'Roll' ? 'ROLL' : 'SQFT')))).toUpperCase();
             const isRoll = mType === 'ROLL' || (item.unit && item.unit.toLowerCase() === 'roll');
@@ -1462,7 +1472,9 @@
             if (isRateMissing) {
                 lineBase = 0;
                 sqftDisplay = '-';
-                sizeDisp = (isSqft || isRoll) ? `L:${safeSize.length} \u00d7 W:${safeSize.width} \u00d7 H:${safeSize.height}` : (isQuantity ? `Qty: ${item.quantity || 1}` : `Files: ${item.quantity || 1}`);
+                sizeDisp = (isSqft || isRoll)
+                    ? formatBuilderSizeDisplay(item.formula, safeSize.length, safeSize.width, safeSize.height)
+                    : (isQuantity ? `Qty: ${item.quantity || 1}` : `Files: ${item.quantity || 1}`);
             } else if (isRoll) {
                 const meas = calculateItemMeasurement(item.formula, item.unit, safeSize.length, safeSize.width, safeSize.height);
                 sqft = Math.round(meas * 100) / 100;
@@ -1470,29 +1482,13 @@
                 rolls = (sqft > 0 && cov > 0) ? Math.ceil(sqft / cov) : 0;
                 lineBase = Math.round(rolls * Number(item.rate || 0) * 100) / 100;
                 sqftDisplay = sqft % 1 === 0 ? sqft.toFixed(0) : sqft.toFixed(2);
-
-                const formula = (item.formula || '').toUpperCase();
-                if (formula.includes('+') || formula.includes('(L + W)')) {
-                    sizeDisp = `L:${safeSize.length} \u00d7 W:${safeSize.width} \u00d7 H:${safeSize.height}`;
-                } else if (formula.includes('H')) {
-                    sizeDisp = `L:${safeSize.length} \u00d7 H:${safeSize.height}`;
-                } else {
-                    sizeDisp = `L:${safeSize.length} \u00d7 W:${safeSize.width}`;
-                }
+                sizeDisp = formatBuilderSizeDisplay(item.formula, safeSize.length, safeSize.width, safeSize.height);
             } else if (isSqft) {
                 const meas = calculateItemMeasurement(item.formula, item.unit, safeSize.length, safeSize.width, safeSize.height);
                 sqft = Math.round(meas * 100) / 100;
                 lineBase = Math.round(sqft * Number(item.rate || 0) * 100) / 100;
                 sqftDisplay = sqft % 1 === 0 ? sqft.toFixed(0) : sqft.toFixed(2);
-
-                const formula = (item.formula || '').toUpperCase();
-                if (formula.includes('+') || formula.includes('(L + W)')) {
-                    sizeDisp = `L:${safeSize.length} \u00d7 W:${safeSize.width} \u00d7 H:${safeSize.height}`;
-                } else if (formula.includes('H')) {
-                    sizeDisp = `L:${safeSize.length} \u00d7 H:${safeSize.height}`;
-                } else {
-                    sizeDisp = `L:${safeSize.length} \u00d7 W:${safeSize.width}`;
-                }
+                sizeDisp = formatBuilderSizeDisplay(item.formula, safeSize.length, safeSize.width, safeSize.height);
             } else {
                 const qty = Number(item.quantity || 1);
                 lineBase = Math.round(qty * Number(item.rate || 0) * 100) / 100;

@@ -789,8 +789,6 @@
                                                 th:colspan="${9 + ((quotation.showSize == null || quotation.showSize) ? 1 : 0) + ((quotation.showSqft == null || quotation.showSqft) ? 1 : 0)}">
                                                 <div class="room-group-banner">
                                                     <div class="room-group-title">
-                                                        <span class="room-badge"
-                                                            th:text="'Room #' + ${roomStat.count}">Room #1</span>
                                                         <span class="room-floor-tag" th:text="${room.floor}">Ground
                                                             Floor</span>
                                                         <span class="room-sep">•</span>
@@ -1582,13 +1580,11 @@
                 var html = '';
                 for (var i = 0; i < data.rooms.length; i++) {
                     var room = data.rooms[i];
-                    var roomNum = i + 1;
 
                     html += '<tr class="room-group-row">';
                     html += '<td colspan="' + totalCols + '">';
                     html += '<div class="room-group-banner">';
                     html += '<div class="room-group-title">';
-                    html += '<span class="room-badge">Room #' + roomNum + '</span> ';
                     html += '<span class="room-floor-tag">' + escapeHtml(room.floor) + '</span> ';
                     html += '<span class="room-sep">•</span> ';
                     html += '<strong class="room-name-tag">' + escapeHtml(room.room) + '</strong> ';
